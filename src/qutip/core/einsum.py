@@ -6,7 +6,9 @@ from collections import Counter
 from functools import lru_cache, partial
 
 from qutip.core.data import einsum as _data_einsum, extract
+from qutip.typing import DimensionLike
 from .dimensions import Dimensions, dims_to_tensor_perm, dims_to_tensor_shape
+from .qobj import Qobj
 
 
 __all__ = ["einsum"]
@@ -139,7 +141,11 @@ def _contraction(subscripts, op_dims, out_dims):
     return contract, out_dims
 
 
-def einsum(subscripts, *operands, out_dims=None):
+def einsum(
+    subscripts: str,
+    *operands: Qobj,
+    out_dims: DimensionLike | None = None,
+) -> Qobj | complex:
     """
     Einstein summation for Qobj, like :func:`numpy.einsum`.
 
@@ -158,7 +164,7 @@ def einsum(subscripts, *operands, out_dims=None):
 
     Returns
     -------
-    Qobj (or numpy.complex128)
+    Qobj or complex
         Result of einsum as a Qobj, or a complex scalar if the operation
         contracts all indices.
     """
@@ -174,6 +180,4 @@ def einsum(subscripts, *operands, out_dims=None):
     if out_dims is None:
         return extract(result_data)[0, 0]
 
-    # Get Qobj class from operand to avoid circular import
-    Qobj_class = type(operands[0])
-    return Qobj_class(result_data, dims=out_dims, copy=False)
+    return Qobj(result_data, dims=out_dims, copy=False)
