@@ -36,20 +36,20 @@ def _contraction(
     terms = inputs.split(",")
     size = dict(zip(chain(*terms), chain(*tensor_shapes)))
 
-    if not _is_pairwise(terms, output) or prod(size.values()) < 2**12:
-        # In my benchmarks, np.einsum was faster for < 12 qubits
-        # But np.tensordot faster for >= 12 qubits
-        # This overhead in np.tensordot was due to internal Python calls in np.tensordot
-        return partial(np.einsum, subscripts)
+    # In my benchmarks, np.einsum was faster for < 12 qubits
+    # But np.tensordot faster for >= 12 qubits
+    # This overhead in np.tensordot was due to internal Python calls in np.tensordot
 
-    shapes = [np.broadcast_to(0, shape) for shape in tensor_shapes]
-    path = np.einsum_path(subscripts, *shapes, optimize="greedy")[0][1:]
+    if _is_pairwise(terms, output) and prod(size.values()) >= 2**12:
+        shapes = [np.broadcast_to(0, shape) for shape in tensor_shapes]
+        path = np.einsum_path(subscripts, *shapes, optimize="greedy")[0][1:]
 
-    if any(len(pair) != 2 for pair in path):
-        return partial(np.einsum, subscripts)
+        if all(len(pair) == 2 for pair in path):
+            steps, labels = _get_tensor_steps(terms, size, path)
+            out_axes = [labels.index(c) for c in output]
+            return partial(_tensordot, steps, out_axes)
 
-    steps, labels = _get_tensor_steps(terms, size, path)
-    return partial(_tensordot, steps, [labels.index(c) for c in output])
+    return partial(np.einsum, subscripts)
 
 
 def _get_tensor_steps(
