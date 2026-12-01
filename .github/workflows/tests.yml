@@ -232,7 +232,6 @@ jobs:
           pip list
 
       - name: Install QuTiP and dependencies
-        working-directory: ${{ runner.temp }}
         env: # Use env var to avoid issue with embedded quotes
           CONDA_EXTRA_PKGS: ${{ matrix.conda-extra-pkgs }}
         run: |
@@ -269,7 +268,6 @@ jobs:
           fi
 
       - name: Package information
-        working-directory: ${{ runner.temp }}
         run: |
           if [[ "${{ matrix.no-conda }}" ]]; then
             pip list
@@ -279,7 +277,6 @@ jobs:
           python -c "import qutip; qutip.about()"
 
       - name: Run tests
-        working-directory: ${{ runner.temp }}
         # If our tests are running for longer than an hour, _something_ is wrong
         # somewhere.  The GitHub default is 6 hours, which is a bit long to wait
         # to see if something hung.
@@ -300,8 +297,7 @@ jobs:
           # We only have 2 physical cores, but we want to test mpi_pmap with 2 workers.
           export PRTE_MCA_rmaps_default_mapping_policy=:oversubscribe
 
-          QUTIP_TESTS=$(python -c "import pathlib, qutip; print(pathlib.Path(qutip.__file__).parent / 'tests')")
-          pytest -Werror --strict-config --strict-markers --fail-slow=300 --durations=0 --durations-min=1.0 --verbosity=1 --cov=qutip --cov-report= --color=yes ${{ matrix.pytest-extra-options }} "$QUTIP_TESTS"
+          pytest -Werror --strict-config --strict-markers --fail-slow=300 --durations=0 --durations-min=1.0 --verbosity=1 --cov=qutip --cov-report= --color=yes ${{ matrix.pytest-extra-options }} tests
           # Above flags are:
           #  -Werror
           #     treat warnings as errors
