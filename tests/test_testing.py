@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from qutip.testing import get_test_generator
-from qutip.tests.conftest import SEEDSEQ
+from tests.conftest import SEEDSEQ
 
 
 @pytest.mark.parametrize("full_name", [True, False], ids=["nodeid", "name"])
