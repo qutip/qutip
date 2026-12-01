@@ -2,6 +2,7 @@ import importlib
 import multiprocessing
 import time
 import threading
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -11,6 +12,8 @@ from qutip.solver.parallel import (
 )
 
 settings_module = importlib.import_module("qutip.settings")
+
+_MPI_MAP_KW = {"path": [str(Path(__file__).resolve().parents[2])]}
 
 
 @pytest.mark.parametrize(
@@ -81,6 +84,8 @@ def test_map(map, num_cpus, with_seeded_random):
         'timeout': threading.TIMEOUT_MAX,
         'num_cpus': num_cpus,
     }
+    if map is mpi_pmap:
+        map_kw.update(_MPI_MAP_KW)
 
     x = np.arange(10)
     y1 = [_func1(xx) for xx in x]
@@ -111,6 +116,8 @@ def test_map_accumulator(map, num_cpus, with_seeded_random):
         'timeout': threading.TIMEOUT_MAX,
         'num_cpus': num_cpus,
     }
+    if map is mpi_pmap:
+        map_kw.update(_MPI_MAP_KW)
     y2 = []
 
     x = np.arange(10)
@@ -144,7 +151,7 @@ def test_map_pass_error(map):
     if map is mpi_pmap:
         pytest.importorskip("mpi4py")
         # do not use default value for num_cpus for mpi_pmap
-        kwargs = {'map_kw': {'num_cpus': 1}}
+        kwargs = {'map_kw': {'num_cpus': 1, **_MPI_MAP_KW}}
 
     with pytest.raises(CustomException) as err:
         map(func, range(10), **kwargs)
@@ -165,7 +172,7 @@ def test_map_store_error(map):
     if map is mpi_pmap:
         pytest.importorskip("mpi4py")
         # do not use default value for num_cpus for mpi_pmap
-        map_kw.update({'num_cpus': 1})
+        map_kw.update({'num_cpus': 1, **_MPI_MAP_KW})
 
     with pytest.raises(MapExceptions) as err:
         map(func, range(10), map_kw=map_kw)
@@ -196,7 +203,7 @@ def test_map_early_end(map):
     if map is mpi_pmap:
         pytest.importorskip("mpi4py")
         # do not use default value for num_cpus for mpi_pmap
-        kwargs = {'map_kw': {'num_cpus': 1}}
+        kwargs = {'map_kw': {'num_cpus': 1, **_MPI_MAP_KW}}
 
     results = []
 
