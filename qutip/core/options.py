@@ -72,9 +72,15 @@ class QutipOptions:
         self._backup._set_as_global_default()
 
     def _set_as_global_default(self):
+        previous = getattr(settings, self._settings_name, None)
         setattr(settings, self._settings_name, self)
         for key in self._properties:
-            self._properties[key](self.options[key])
+            unchanged = (
+                previous is not None
+                and previous.options.get(key) == self.options.get(key)
+            )
+            if not unchanged:
+                self._properties[key](self.options[key])
 
 
 def _set_default_dtype(new_dtype):
