@@ -25,7 +25,7 @@ from qutip import (
     unitarity, hilbert_dist, bures_dist, bures_angle, process_fidelity,
 )
 from qutip.core.metrics import _hilbert_space_dims
-from qutip.core.semidefinite import dnorm_problem, dnorm_sparse_problem
+from qutip.core.semidefinite import _complex_var, _make_constraints
 
 
 @pytest.fixture(scope="function", params=[
@@ -517,20 +517,32 @@ class Test_dnorm:
 
 @pytest.mark.skipif(cvxpy is None, reason="Requires cvxpy")
 @pytest.mark.parametrize("dim", [2, 3, 4])
-@pytest.mark.parametrize("sparse", [True, False], ids=["sparse", "dense"])
-def test_dnorm_equality_constraints_independent(dim, sparse):
-    """The dnorm SDP must have no redundant equality constraints."""
-    J = to_choi(rand_super_bcsz(dim, enforce_tp=False, seed=1))
-    if sparse:
-        problem = dnorm_sparse_problem(dim, J.to("csr").data.as_scipy())
-    else:
-        problem, Jr, Ji = dnorm_problem(dim)
-        Jr.value = J.full().real
-        Ji.value = J.full().imag
-    data, _, _ = problem.get_problem_data("SCS")
-    n_equalities = data["dims"].zero
-    equalities = data["A"][:n_equalities].toarray()
-    assert np.linalg.matrix_rank(equalities) == n_equalities
+def test_density_constraints_equalities_independent(dim):
+    """The equalities on a density matrix are independent and complete."""
+    rho = _complex_var(dim, dim)
+    equalities = [
+        c for c in _make_constraints(rho)
+        if isinstance(c, cvxpy.constraints.Equality)
+    ]
+
+    def residuals(re, im):
+        rho.re.value, rho.im.value = re, im
+        return np.concatenate([np.ravel(c.expr.value) for c in equalities])
+
+    # One column per real parameter of rho, from the residuals of the
+    # equalities evaluated on each basis matrix.
+    zero = np.zeros((dim, dim))
+    offset = residuals(zero, zero)
+    basis_matrices = np.eye(dim * dim).reshape(-1, dim, dim)
+    A = np.column_stack(
+        [residuals(e, zero) - offset for e in basis_matrices]
+        + [residuals(zero, e) - offset for e in basis_matrices]
+    )
+    assert np.linalg.matrix_rank(A) == A.shape[0]
+    # Hermitian with trace 1 is dim**2 + 1 independent real equations.
+    assert A.shape[0] == dim**2 + 1
+    dm = rand_dm(dim).full()
+    np.testing.assert_allclose(residuals(dm.real, dm.imag), 0, atol=1e-12)
 
 
 @pytest.mark.parametrize('superrep_conversion',
