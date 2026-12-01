@@ -69,7 +69,7 @@ class Bloch:
     frame_color : str, default 'gray'
         Color of sphere wireframe.
     frame_width : int, default 1
-        Width of wireframe.
+        Line width of the wireframe, equators, and axes drawn inside the sphere.
     point_color : list, default ["b", "r", "g", "#CC6600"]
         List of colors for Bloch sphere point markers to cycle through, i.e.
         by default, points 0 and 4 will both be blue ('b').
@@ -789,6 +789,7 @@ class Bloch:
         # wireframe
         self.axes.plot_wireframe(x, y, z, rstride=5, cstride=5,
                                  color=self.frame_color,
+                                 linewidth=self.frame_width,
                                  alpha=self.frame_alpha)
         # equator
         self.axes.plot(1.0 * cos(u), 1.0 * sin(u), zs=0, zdir='z',
@@ -810,6 +811,7 @@ class Bloch:
         # wireframe
         self.axes.plot_wireframe(x, y, z, rstride=5, cstride=5,
                                  color=self.frame_color,
+                                 linewidth=self.frame_width,
                                  alpha=self.frame_alpha)
         # equator
         self.axes.plot(1.0 * cos(u), 1.0 * sin(u),
