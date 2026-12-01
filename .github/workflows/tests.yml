@@ -341,7 +341,7 @@ jobs:
           CIBW_BUILD: ${{ matrix.build }}-*
           CIBW_TEST_GROUPS: tests
           CIBW_TEST_SOURCES: tests pyproject.toml
-          CIBW_TEST_COMMAND: python -m pytest --color=yes
+          CIBW_TEST_COMMAND: python -m pytest --color=yes tests
 
   towncrier-check:
     name: Verify Towncrier entry added
