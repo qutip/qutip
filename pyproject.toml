@@ -148,6 +148,14 @@ showcontent = false
 [tool.coverage.run]
 source = ["qutip"]
 parallel = true
+omit = [
+    "*/qutip/solver/sode/_noise.py",
+]
+
+[tool.coverage.report]
+exclude_also = [
+    "raise NotImplementedError",
+]
 
 [tool.coverage.paths]
 qutip = [
