@@ -428,7 +428,10 @@ def clean_compiled_coefficient(all_version=False, age=0, sources=True):
     except RuntimeError:
         legacy = None
 
-    active = Path(qset.coeffroot).resolve()
+    if qset.coeffroot:
+        active = Path(qset.coeffroot).resolve()
+    else:
+        active = None
 
     for root in roots:
         for folder in root.resolve().glob("qutip_coeffs_*"):
@@ -439,7 +442,7 @@ def clean_compiled_coefficient(all_version=False, age=0, sources=True):
                     _clean_dir(folder)
                     _rmdir(folder)
 
-    if all_version:
+    if all_version and active:
         _clean_dir(active)
     if legacy:
         _rmdir(legacy)
