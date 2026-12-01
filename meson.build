@@ -77,5 +77,5 @@ install_subdir(
   'src/qutip',
   install_dir: py3.get_install_dir(),
   exclude_files: ['meson.build'],
-  exclude_directories: ['__pycache__', 'tests/.pytest_cache'],
+  exclude_directories: ['__pycache__'],
 )
