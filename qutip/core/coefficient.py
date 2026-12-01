@@ -14,6 +14,9 @@ import glob
 import importlib
 import warnings
 import numbers
+import glob
+import shutil
+import time
 from collections import defaultdict
 from pathlib import Path
 try:
@@ -330,21 +333,42 @@ qset.compile = CompilationOptions()
 COEFF_VERSION = "1.3"
 
 
+def _erase_if_empty(folder):
+    try:
+        folder.rmdir()
+    except OSError:
+        pass
+
+
 if qset.compile["use_cython"]:
     try:
         root = Path(qset.tmproot) / f"qutip_coeffs_{COEFF_VERSION}"
+        first_use = not root.exists()
         qset.coeffroot = root
+        if first_use:
+            old = Path.home() / ".qutip"
+            folders = old.glob("qutip_coeffs_*")
+            for folder in folders:
+                _erase_if_empty(folder)
+            _erase_if_empty(old)
+            if old.is_dir():
+                warnings.warn(
+                    f"QuTiP now stores compiled string coefficients in {root}."
+                    f" Previous caches in {old} are no longer used and can"
+                    f" be removed with qutip.clean_compiled_coefficient().",
+                    stacklevel=2,
+                )
     except OSError:
         qset.coeffroot = "."
 
 
-def clean_compiled_coefficient(all_version=True):
+def clean_compiled_coefficient(all_version=False, age=0, sources=True):
     """
     Remove cached compiled string coefficients.
 
-    Only the cache located in ``qutip.settings.tmproot`` is cleaned. If that
-    location was changed, either manually or by installing ``platformdirs``,
-    the cache at the previous location is not affected.
+    The cache in ``qutip.settings.tmproot`` and the legacy ``~/.qutip``
+    folder are cleaned. If ``tmproot`` was changed, the cache at the
+    previous location is not affected.
 
     Parameters
     ----------
@@ -354,27 +378,71 @@ def clean_compiled_coefficient(all_version=True):
         If True, the current folder is removed as well, and string
         coefficients will be recompiled when next used.
 
-    Notes
-    -----
-    Only whole folders are removed. Individual stale files, such as lock files
-    or sources (``.cpp``) files and binaries compiled for previous Python
-    versions are not cleaned without ``all_version=True``, which remove
-    everything.
+    age: int
+        Only remove coefficients not compiled or imported in the last ``age``
+        days. With 0, everything selected is removed.
+
+    sources: bool, default: True
+        Also remove ``.cpp`` and ``.lock`` files, whatever their age.
+        Do not use while a compilation is running.
     """
-    import glob
-    import shutil
-    tmproot = qset.tmproot
-    active = qset.coeffroot
-    if not tmproot:
-        return
-    folders = glob.glob(str(Path(tmproot) / 'qutip_coeffs_') + "*")
+    now = time.time()
+
+    def _rm(files):
+        for file in files:
+            try:
+                file.unlink()
+            except OSError:
+                pass
+
+    def _rmdir(folder):
+        # Remove folder if empty
+        try:
+            folder.rmdir()
+        except OSError:
+            pass
+
+    def _clean_dir(folder):
+        if sources:
+            _rm(folder.glob("*.lock"))
+            _rm(folder.glob("*.cpp"))
+
+        coeffs = [file.name.split(".")[0] for file in folder.glob("*.pyx")]
+        for coeff in coeffs:
+            files = list(folder.glob(coeff + "*"))
+            try:
+                newest = max(f.stat().st_mtime for f in files)
+            except (OSError, ValueError):
+                continue
+            if age <= 0 or (now - newest) / 86400 > age:
+                _rm(files)
+
+    if qset.tmproot:
+        roots = [Path(qset.tmproot)]
+    else:
+        roots = []
+
+    try:
+        legacy = Path.home() / ".qutip"
+        roots.append(legacy)
+    except RuntimeError:
+        legacy = None
+
+    active = Path(qset.coeffroot).resolve()
+
+    for root in roots:
+        for folder in root.resolve().glob("qutip_coeffs_*"):
+            if folder != active:
+                if age <= 0:
+                    shutil.rmtree(folder, ignore_errors=True)
+                else:
+                    _clean_dir(folder)
+                    _rmdir(folder)
+
     if all_version:
-        shutil.rmtree(active)
-    for folder in folders:
-        if folder != active:
-            shutil.rmtree(folder)
-    # Recreate the empty folder.
-    qset.coeffroot = qset.coeffroot
+        _clean_dir(active)
+    if legacy:
+        _rmdir(legacy)
 
 
 def proj(x):
@@ -484,6 +552,7 @@ def try_import(file_name, parsed_in):
 
     if mod.parsed_code == parsed_in:
         # Coefficient found!
+        os.utime(mod.__file__)
         return mod.StrCoefficient
     else:
         raise ValueError("string hash collision, change the string "
