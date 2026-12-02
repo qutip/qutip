@@ -139,9 +139,10 @@ def test_eigen_transform_super_ops():
 @pytest.mark.parametrize('func',
                          [_br_term_dense, _br_term_sparse, _br_term_data],
                          ids=['dense', 'sparse', 'matrix'])
-def test_br_term_linbblad_comp(func):
+@pytest.mark.parametrize('imag_coeff', [1, 1j], ids=['real', 'complex'])
+def test_br_term_linbblad_comp(func, imag_coeff):
     N = 5
-    a = qutip.destroy(N) + qutip.destroy(N)**2 / 2
+    a = qutip.destroy(N) + imag_coeff * qutip.destroy(N)**2 / 2
     A_op = a + a.dag()
     H = qutip.num(N)
     diag = H.eigenenergies()
@@ -150,6 +151,19 @@ def test_br_term_linbblad_comp(func):
     computation = func(A_op.data, spectrum, skew, 1.5).to_array()
     lindblad = qutip.lindblad_dissipator(a).full()
     np.testing.assert_allclose(computation, lindblad, rtol=1e-14, atol=1e-14)
+
+
+@pytest.mark.parametrize('method', ['dense', 'sparse', 'matrix'])
+def test_bloch_redfield_tensor_complex_hermitian(method):
+    H = qutip.sigmaz() + 0.3 * qutip.sigmax()
+    A = qutip.sigmax() + qutip.sigmay()
+    gamma = 0.5
+    R = bloch_redfield_tensor(
+        H, [(A, lambda w: gamma)], sec_cutoff=-1,
+        fock_basis=True, br_computation_method=method,
+    )
+    expected = qutip.liouvillian(H, [np.sqrt(gamma) * A])
+    np.testing.assert_allclose(R.full(), expected.full(), rtol=1e-14, atol=1e-14)
 
 
 @pytest.mark.parametrize('cutoff', [0, 0.1, 1, 3, np.inf])
@@ -274,6 +288,24 @@ def test_brcrossterm_comp(cutoff):
     expected = _br_cterm_sparse(
         a.data, a.dag().data, spectrum, skew, cutoff
     ).to_array()
+    np.testing.assert_allclose(computed, expected, rtol=1e-14, atol=1e-14)
+
+
+@pytest.mark.parametrize(
+    'func',
+    [_br_cterm_dense, _br_cterm_data, _br_cterm_sparse],
+    ids=['dense', 'matrix', 'sparse']
+)
+def test_brcrossterm_complex_lindblad(func):
+    N = 4
+    phase = qutip.qdiags([1, np.exp(1j * 0.7), np.exp(1j * 1.9), 1], 0)
+    a = phase @ qutip.destroy(N) @ phase.dag() + 0.3 * qutip.qeye(N)
+    H = qutip.num(N)
+    diag = H.eigenenergies()
+    skew = np.einsum('i,j->ji', np.ones(N), diag) - diag * np.ones((N, N))
+    spectrum = np.ones_like(skew) * 0.5
+    computed = func(a.data, a.dag().data, spectrum, skew, np.inf).to_array()
+    expected = qutip.lindblad_dissipator(np.sqrt(0.5) * a).full()
     np.testing.assert_allclose(computed, expected, rtol=1e-14, atol=1e-14)
 
 
