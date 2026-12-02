@@ -555,7 +555,10 @@ def try_import(file_name, parsed_in):
 
     if mod.parsed_code == parsed_in:
         # Coefficient found!
-        os.utime(mod.__file__)
+        try:
+            os.utime(mod.__file__)
+        except OSError:
+            pass
         return mod.StrCoefficient
     else:
         raise ValueError("string hash collision, change the string "
