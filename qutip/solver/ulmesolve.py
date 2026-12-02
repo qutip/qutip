@@ -65,6 +65,7 @@ def ulmesolve(
     a_ops : [list of] tuple[:obj:`.Qobj` | :obj:`.QobjEvo`, BosonicEnvironment]
         Single or list of system-bath coupling operators and their
         corresponding environments. All baths must be independent.
+        Bosonic coupling operator need to be Hermitian.
 
     e_ops : list of :obj:`.Qobj` / callback function, optional
         Single operator or list of operators for which to evaluate
@@ -101,6 +102,8 @@ def ulmesolve(
             method.
         - | conv_tol: float, default: 0
           | Convergence tolerance of the operator for the convolution method.
+            Speed up computation but lower precision and can terminates early
+            with time-dependent systems.
 
         All options are listed in ``ULMESolver.options``'s docstring.
 
@@ -124,7 +127,8 @@ def ulmesolve(
 class ULMESolver(MESolver):
     """
     Universal Lindblad Master Equation evolution of a density matrix for a
-    given Hamiltonian and set of bath with their coupling operators.
+    given Hamiltonian and set of baths and their corresponding coupling
+    operators.
 
     The ULME provides a completely positive and trace-preserving (CPTP)
     description of open system dynamics that remains valid beyond the
@@ -144,6 +148,7 @@ class ULMESolver(MESolver):
         List of tuples where each contains a system-bath coupling
         operator and its corresponding :obj:`BosonicEnvironment`. All baths are
         assumed to be independent.
+        Bosonic coupling operator need to be Hermitian.
 
     c_ops : list of :obj:`.Qobj`, :obj:`.QobjEvo`
         Single collapse operator, or list of collapse operators, or a list
@@ -279,6 +284,8 @@ class ULMESolver(MESolver):
 
         conv_tol: float, default: 0
             Convergence tolerance of the operators for the convolution method.
+            Speed up computation but lower precision and can terminates early
+            with time-dependent systems.
         """
         return self._options
 
@@ -324,7 +331,7 @@ def UL_transform(
 
         .. note::
 
-            Coupling operators must be Hermitian
+            Coupling operators must be Hermitian.
 
     options: dict, optional
         Options used to compute the operators. The following options are used:
@@ -349,6 +356,8 @@ def UL_transform(
             method.
         - | conv_tol: float, default: 0
           | Convergence tolerance of the operator for the convolution method.
+            Speed up computation but lower precision and can terminates early
+            with time-dependent systems.
 
     Returns
     -------
@@ -410,6 +419,11 @@ def _parse_a_ops(a_ops, args=None, tlist=None, strict=False):
                 f"The operator for a_ops[{i}] must be a "
                 f"Qobj or QobjEvo instance, but got {type(op)}."
             )
+        if strict and isinstance(op, Qobj) and not op.isherm:
+            raise TypeError(
+                f"The operator for a_ops[{i}] must be a Hermitian"
+            )
+
         parsed.append((QobjEvo(op, args=args, tlist=tlist, copy=False), env))
     return parsed
 
@@ -502,8 +516,8 @@ def _operators_eigen(
     @functools.lru_cache(maxsize=None)
     def _integral(e1, e2):
         # Shift the spectrum by the energies to let a leeway of limit each side
-        wMin = min(e1, e2) - limit
-        wMax = max(e1, e2) + limit
+        wMin = min(-e1, -e2) - limit
+        wMax = max(-e1, -e2) + limit
         return integrate.quad(
             lambda w: _g_w(w + e1) * _g_w(w + e2),
             wMin, wMax, weight='cauchy', wvar=0

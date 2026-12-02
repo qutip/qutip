@@ -21,7 +21,7 @@ equation from a microscopic system-bath model, but it does not in general preser
 positivity of the density matrix, except in the secular approximation, where
 off-resonant terms are discarded.
 The secular approximation is well justified when the system's transition
-frequencies are well separated compared to the inverse bath correlation time, but
+frequencies are well separated compared to decay rates induced by the bath, but
 it can break down for systems with near-degenerate or densely spaced levels, or for
 strongly or quickly driven systems.
 
@@ -286,7 +286,7 @@ other solvers, are:
 - ``use_lamb_shift`` (default ``True``): whether to compute and include the
   Lamb shift :math:`H_{\rm LS}` in Eq. :eq:`ulme-master`.
 - ``ULME_creation`` (default ``"convolution"``): the construction method, as
-  described bellow.
+  described below.
 
 A number of further options control the numerical details of each
 construction method (the integration limits for the ``"eigen"`` method's Lamb
@@ -309,7 +309,7 @@ with the ``ULME_creation`` option:
 - ``"convolution"`` (the default) compute the integral in Eq. :eq:`ulme-jump`.
   This works for time-dependent Hamiltonians and coupling operators,
   and is generally the faster option when the Lamb shift is included.
-  However it can be unstable and do not work with every bath.
+  However it can be unstable and does not work with every bath.
 
 .. _jump_correlator:
 
@@ -344,8 +344,9 @@ gives the wrong physics.
 
 The option ``conv_tol`` (default ``0``, which integrates over the full range)
 can be set to stop the integration when it is detected to be converged, which
-can speed up the computation. The detection is simple, however, and may not
-work for time-dependent coupling operators.
+speed up the computation. The detection is simple, however, and may not
+work for time-dependent coupling operators where is could lead to terminates
+early.
 
 
 Custom jump correlator
@@ -401,7 +402,7 @@ fast, spline-interpolated callable, independently of :func:`.ulmesolve`:
     )
 
 Internally, :func:`.ulmesolve` uses ``env.jump_correlator_function(options["JC_options"])``
-to obtain it's jump correlator when using the probagator method.
+to obtain it's jump correlator when using the convolution method.
 So inspecting it this way, in particular checking that it has
 decayed to a negligible value by ``g.tMax``, is a good sanity check on those
 options before calling :func:`.ulmesolve`.

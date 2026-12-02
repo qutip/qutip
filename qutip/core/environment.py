@@ -214,7 +214,9 @@ class BosonicEnvironment(abc.ABC):
             limit = jcmax * rtol + atol
             above = np.where(np.abs(correlator) > limit)[0]
             tm = 3
-            while not above.size and tm < 6:
+            while above[-1] >= ts.size - 3 and tm < 6:
+                # We increase the range if the last 2 elements are not within
+                # limit
                 # Too large, and FFT can't allocate arrays...
                 ts = np.logspace(tm, tm+1, 101)
                 correlator_f = _fft(
@@ -514,7 +516,7 @@ class BosonicEnvironment(abc.ABC):
         elif len(w) == 0:
             return np.array([])
         else:
-            wMax = max(np.abs(w[0]), np.abs(w[-1]))
+            wMax = np.max(np.abs(w))
 
         mirrored_result = _fft(self.correlation_function, wMax, tMax=tMax)
         result = np.real(mirrored_result(-w))
@@ -541,7 +543,7 @@ class BosonicEnvironment(abc.ABC):
         elif len(w) == 0:
             return np.array([])
         else:
-            wMax = max(np.abs(w[0]), np.abs(w[-1]))
+            wMax = np.max(np.abs(w))
 
         if getattr(self, "_ps_wMax", wMax) <= wMax:
             self._ps_wMax = wMax
@@ -1304,7 +1306,9 @@ class DrudeLorentzEnvironment(BosonicEnvironment):
             limit = jcmax * rtol + atol
             above = np.where(np.abs(correlator) > limit)[0]
             tm = 3
-            while not above.size and tm < 6:
+            while above[-1] >= ts.size - 3 and tm < 6:
+                # We increase the range if the last 2 elements are not within
+                # limit
                 # Too large, and FFT can't allocate arrays...
                 ts = np.logspace(tm, tm+1, 101)
                 correlator_f = _fft(
@@ -1315,8 +1319,13 @@ class DrudeLorentzEnvironment(BosonicEnvironment):
                 tm += 1
                 jump_correlator = self.jump_correlator(ts)
                 above = np.where(np.abs(correlator) > limit)[0]
-            if above.size:
-                tMax = ts[above[-1]]
+            try:
+                tMax = ts[above[-1] + 1]
+            except IndexError:
+                raise RuntimeError(
+                    "jump_correlator's tMax too large for detection."
+                    "Please set manually."
+                )
 
         jcs, ts = _fft(
             lambda w: self.power_spectrum(w)**0.5,
