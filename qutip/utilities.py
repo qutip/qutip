@@ -54,7 +54,9 @@ def n_thermal(w, w_th):
         return result.item() if w.ndim == 0 else result
 
     non_zero = w != 0
-    result[non_zero] = 1 / (np.exp(w[non_zero] / w_th) - 1)
+    n_inv = np.exp(w / w_th) - 1
+    non_zero = n_inv != 0
+    result[non_zero] = 1 / n_inv[non_zero]
 
     return result.item() if w.ndim == 0 else result
 
