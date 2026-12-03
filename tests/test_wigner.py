@@ -815,3 +815,17 @@ def test_spin_q_function_large_spin(j):
 
     assert np.isfinite(Q).all()
     np.testing.assert_allclose(Q, 1 / dimension, rtol=1e-10)
+
+
+def test_wigner_fft_offset_raises():
+    "Wigner: the 'fft' method raises (not returns) for a non-zero offset."
+    xvec = np.linspace(-2, 2, 20)
+    with pytest.raises(NotImplementedError, match="currently support"):
+        qutip.wigner(qutip.coherent(10, 1), xvec, method='fft', offset=1)
+
+
+def test_wigner_unknown_method_lists_all_methods():
+    "Wigner: the unknown-method error names every supported method."
+    xvec = np.linspace(-2, 2, 20)
+    with pytest.raises(TypeError, match="clenshaw"):
+        qutip.wigner(qutip.coherent(10, 1), xvec, xvec, method='unknown')

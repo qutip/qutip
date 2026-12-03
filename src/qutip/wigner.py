@@ -252,8 +252,8 @@ def wigner(psi, xvec, yvec=None, method='clenshaw', g=sqrt(2),
 
     if method == 'fft':
         if offset > 0:
-            return NotImplementedError(
-                "The 'fft' method does not currently"
+            raise NotImplementedError(
+                "The 'fft' method does not currently "
                 "support the 'offset' parameter."
             )
         return _wigner_fourier(psi, xvec, g)
@@ -276,7 +276,8 @@ def wigner(psi, xvec, yvec=None, method='clenshaw', g=sqrt(2),
 
     else:
         raise TypeError(
-            "method must be either 'iterative', 'laguerre', or 'fft'.")
+            "method must be either 'clenshaw', 'iterative', 'laguerre', "
+            "or 'fft'.")
 
 
 def _wigner_iterative(rho, xvec, yvec, g=sqrt(2), offset=0):
