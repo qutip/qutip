@@ -527,9 +527,10 @@ cdef class InterCoefficient(Coefficient):
         cdef double complex out
         if t <= self.tlist[0]:
             return self.poly[self.order, 0]
-        elif t >= self.tlist[last]:
-            return self.poly[self.order, last]
-        if self.dt:
+        if t >= self.tlist[last]:
+            t = self.tlist[last]
+            idx = self.poly.shape[1] - 1
+        elif self.dt:
             idx = <size_t>((t - self.tlist[0]) / self.dt)
         else:
             idx = self._binary_search(t)

@@ -490,6 +490,34 @@ def test_CoeffFromScipyBSpline(imag):
     _assert_eq_over_interval(coverted, raw_scipy, rtol=1e-8, inside=True)
 
 
+@pytest.mark.parametrize('make_coeff', [
+    pytest.param(
+        lambda tlist, y: coefficient(y, tlist=tlist, order=3), id="array"
+    ),
+    pytest.param(
+        lambda tlist, y: coefficient(interp.CubicSpline(tlist, y)), id="PPoly"
+    ),
+    pytest.param(
+        lambda tlist, y: coefficient(interp.make_interp_spline(tlist, y, k=3)),
+        id="BSpline"
+    ),
+])
+@pytest.mark.parametrize('uniform', [True, False])
+def test_CoeffInterpolationOutsideRange(make_coeff, uniform):
+    # Outside of the interpolation range, the coefficient keeps the value of
+    # the closest end point.
+    tlist = np.linspace(0, 1, 11)
+    if not uniform:
+        tlist = tlist**2
+    y = np.exp(-1j * tlist)
+    coeff = make_coeff(tlist, y)
+
+    for t in [tlist[0], tlist[0] - 0.5]:
+        assert coeff(t) == pytest.approx(y[0], rel=1e-12)
+    for t in [tlist[-1], tlist[-1] + 0.5]:
+        assert coeff(t) == pytest.approx(y[-1], rel=1e-12)
+
+
 @pytest.mark.parametrize('map_func', [
     pytest.param(qutip.solver.parallel.parallel_map, id='parallel_map'),
     pytest.param(qutip.solver.parallel.loky_pmap, id='loky_pmap'),
