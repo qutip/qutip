@@ -335,3 +335,46 @@ def test_closed_integrator_system_format(
         sode, ref_sode, len(sc_ops), random_generator
     )
     assert (order + 0.25) < error_order
+
+
+def _system_and_state(kind, N, random_generator):
+    H = QobjEvo(rand_herm(N, seed=random_generator))
+    sc_ops = [QobjEvo(destroy(N)), QobjEvo(destroy(N)**2)]
+    if kind == "closed":
+        state = rand_ket(N, seed=random_generator)
+        return StochasticClosedSystem(H, sc_ops), state.data
+    state = operator_to_vector(fock_dm(N, 2))
+    return StochasticOpenSystem(H, sc_ops), state.data
+
+
+@pytest.mark.parametrize("kind", ["closed", "open"])
+def test_system_any_data_layer(kind, random_generator):
+    system, state = _system_and_state(kind, 4, random_generator)
+    dense = _data.to(_data.Dense, state)
+    csr = _data.to(_data.CSR, state)
+    t = 0.1
+
+    drift_diff = system.drift(t, csr) - system.drift(t, dense)
+    assert _data.norm.l2(drift_diff) < 1e-12
+    for b_csr, b_dense in zip(
+        system.diffusion(t, csr), system.diffusion(t, dense)
+    ):
+        assert _data.norm.l2(b_csr - b_dense) < 1e-12
+    np.testing.assert_allclose(
+        system._shift(t, csr), system._shift(t, dense), atol=1e-12
+    )
+
+
+@pytest.mark.parametrize("kind", ["closed", "open"])
+@pytest.mark.parametrize("method", ["Euler", "Platen", "Explicit15"])
+def test_explicit_methods_any_data_layer(method, kind, random_generator):
+    num_step = 10
+    system, state = _system_and_state(kind, 4, random_generator)
+    stepper = getattr(_sode, method)(system)
+    dW = random_generator.normal(0, 0.1, (num_step, 2, system.num_diffusion))
+
+    dense = stepper.run(0., _data.to(_data.Dense, state), 0.01, dW, num_step)
+    csr = stepper.run(0., _data.to(_data.CSR, state), 0.01, dW, num_step)
+
+    assert type(csr) is _data.CSR
+    assert _data.norm.l2(csr - dense) < 1e-10
