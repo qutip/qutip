@@ -237,8 +237,8 @@ class Settings:
     def tmproot(self) -> str | None:
         """
         Location in which qutip place cython string coefficient folders.
-        The default is platformdirs.user_data_dir if installed,
-        "$HOME/.qutip", otherwise.
+        The default is platformdirs.user_data_dir.
+        No cache directories are created when platformdirs is not installed.
         Can be updated.
         """
         return self._tmproot

@@ -302,15 +302,14 @@ class CompilationOptions(QutipOptions):
     try:
         import cython
         import filelock
-        import platformdirs  # Import before setuptools
         import setuptools
-        _use_cython = True
+        _has_cython = qset.tmproot is not None
     except ImportError:
-        _use_cython = False
+        _has_cython = False
         WARN_MISSING_MODULE[0] = 1
 
     _options = {
-        "use_cython": _use_cython,
+        "use_cython": _has_cython,
         "try_parse": True,
         "static_types": True,
         "accept_int": None,
@@ -324,6 +323,22 @@ class CompilationOptions(QutipOptions):
     }
     _settings_name = "compile"
 
+    @classmethod
+    def _ensure_cython_available(cls, use_cython):
+        if use_cython and not cls._has_cython:
+            raise RuntimeError(
+                "`cython`, `setuptools`, `filelock` and `platformdirs` are "
+                "required for compilation of string coefficents. "
+                "At least one of them could be imported."
+            )
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self._ensure_cython_available(self["use_cython"])
+
+
+CompilationOptions._properties["use_cython"] =\
+    CompilationOptions._ensure_cython_available
 
 # Create the default instance in settings.
 qset.compile = CompilationOptions()
@@ -358,7 +373,7 @@ if qset.compile["use_cython"]:
                     f" be removed with qutip.clean_compiled_coefficient().",
                     stacklevel=2,
                 )
-    except OSError:
+    except (OSError, TypeError):
         qset.coeffroot = "."
 
 
@@ -509,8 +524,9 @@ def coeff_from_str(base, args, args_ctypes, compile_opt=None, **_):
     if not compile_opt['use_cython']:
         if WARN_MISSING_MODULE[0]:
             warnings.warn(
-                "`cython`, `setuptools` and `filelock` are required for "
-                "compilation of string coefficents. Falling back on `eval`.")
+                "`cython`, `setuptools`, `filelock` and `platformdirs` are "
+                "required for compilation of string coefficents. "
+                "Falling back on `eval`.")
             # Only warns once.
             WARN_MISSING_MODULE[0] = 0
         return StrFunctionCoefficient(base, args)
