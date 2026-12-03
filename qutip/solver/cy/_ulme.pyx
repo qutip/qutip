@@ -5,7 +5,10 @@ cdef int _ONE=1
 
 cpdef list split_dense(dense.Dense merged, int ncol):
     """
-    Fast, little sanity checked matrix split for ULME internal loop
+    Fast, little sanity checked matrix split for ULME internal loop.
+
+    Split a (ncol**2, N) array into a list of N (ncol, ncol) dms.
+    Inplace, no copy made.
     """
     cdef int i, block_size = ncol * ncol
     cdef list out = []
@@ -26,6 +29,7 @@ cpdef list split_dense(dense.Dense merged, int ncol):
 
 cpdef dense.Dense merge_dense(list datas):
     """
+    Merge a list of N (ncol, ncol) dms into one (ncol**2, N) array.
     Reverse of split_dense.
     Called much less, proper sanity checks.
     """
