@@ -329,7 +329,7 @@ jobs:
         run: |
           python tools/mpi_info.py
           which mpirun && mpirun --version
-          mpirun -n 2 pytest $PYTEST_OPTIONS ${{ matrix.pytest-extra-options }} tests --with-mpi -m mpi
+          mpirun -n 2 pytest $PYTEST_OPTIONS ${{ matrix.pytest-extra-options }} tests --with-mpi -m mpi --cov-append
 
       - name: Upload to Coveralls
         env:
