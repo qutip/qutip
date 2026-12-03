@@ -13,10 +13,10 @@ You should build or install the version of QuTiP you want to build the documenta
 You will also need a sensible copy of `make`, and if you want to build the LaTeX documentation then also a `pdflatex` distribution.
 As of 2021-04-20, the `conda` recipe for `sphinx_rtd_theme` is rather old compared to the `pip` version, so it's recommended to use a mostly `pip`-managed environment to do the documentation build.
 
-The simplest way to get a functional build environment is to use the `doc/requirements.txt` file in this repository, which completely defines a known-good `pip` environment (tested on Python 3.8, but not necessarily limited to it).
+The simplest way to get a functional build environment is to use the `doc/requirements.txt` file in this repository, which defines a pinned `pip` environment intended for Python 3.13.
 If you typically use conda, the way to do this is
 ```bash
-$ conda create -n qutip-doc-build python=3.8
+$ conda create -n qutip-doc-build python=3.13
 $ conda activate qutip-doc-build
 $ pip install -r /path/to/qutip/doc/requirements.txt
 ```

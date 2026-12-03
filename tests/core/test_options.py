@@ -87,3 +87,19 @@ class TestNumpyBackend:
     def test_getattr_jax(self):
         with CoreOptions(numpy_backend=mock_jax):
             assert np.sum([1, 2, 3]) == "jax_sum"
+
+
+class TestOptionsOverhead:
+    def test_context_only_applies_changed_options(self, monkeypatch):
+        # Regression test for gh-3117. Entering and leaving a context used to
+        # reapply every property of the options object, and each reapplication
+        # rebuilds the dtype dispatch tables of all data layers.
+        applied = []
+        monkeypatch.setitem(
+            CoreOptions._properties, "default_dtype_scope", applied.append
+        )
+
+        current = settings.core["default_dtype_scope"]
+        with CoreOptions(default_dtype_scope=current):
+            pass
+        assert applied == []
