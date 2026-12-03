@@ -151,6 +151,7 @@ source = ["qutip"]
 parallel = true
 omit = [
     "*/qutip/solver/sode/_noise.py",
+    "*/test_with_qip*/qutip_qip/*",
 ]
 relative_files = true
 
