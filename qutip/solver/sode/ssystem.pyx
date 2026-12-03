@@ -262,27 +262,25 @@ cdef class StochasticClosedSystem(BaseStochasticSystem):
     cpdef Data drift(self, t, Data state):
         cdef int i
         cdef QobjEvo c_op
-        cdef Dense out = self.L.matmul_data(t, state)
-
+        cdef list e = self._shift(t, state)
+        cdef Data out = _data.mul(state, -0.125 * sum([x * x for x in e]))
+        out = self.L.matmul_data(t, state, out)
         for i in range(self.num_diffusion):
-            c_op = self.cpcd_ops[i]
-            e = c_op.expect_data(t, state)
             c_op = self.c_ops[i]
-            iadd_dense(out, state, -0.125 * e * e)
-            iadd_dense(out, c_op.matmul_data(t, state), 0.5 * e)
+            out = c_op.matmul_data(t, state, out, 0.5 * e[i])
         return out
 
     cpdef list diffusion(self, t, Data state):
         cdef int i
         cdef QobjEvo c_op
-        cdef Dense vec
+        cdef Data vec
+        cdef list e = self._shift(t, state)
         cdef list out = []
         for i in range(self.num_diffusion):
+            # c_i @ state - e_i / 2 * state
             c_op = self.c_ops[i]
-            vec = c_op.matmul_data(t, state)
-            c_op = self.cpcd_ops[i]
-            expect = c_op.expect_data(t, state)
-            out.append(iadd_dense(vec, state, -0.5 * expect))
+            vec = _data.mul(state, -0.5 * e[i])
+            out.append(c_op.matmul_data(t, state, vec))
         return out
 
     cpdef list _shift(self, t, Data state):
@@ -357,26 +355,18 @@ cdef class StochasticOpenSystem(TaylorStochasticSystem):
     cpdef list diffusion(self, t, Data state):
         cdef int i
         cdef QobjEvo c_op
-        cdef complex expect
-        cdef Dense vec
+        cdef Data vec
+        cdef list e = self._shift(t, state)
         cdef list out = []
         for i in range(self.num_diffusion):
+            # c_i @ state - e_i * state
             c_op = self.c_ops[i]
-            vec = c_op.matmul_data(t, state)
-            expect = trace_oper_ket_dense(vec)
-            out.append(iadd_dense(vec, state, -expect))
+            vec = _data.mul(state, -e[i])
+            out.append(c_op.matmul_data(t, state, vec))
         return out
 
     cpdef list _shift(self, t, Data state):
-        cdef int i
-        cdef QobjEvo c_op
-        cdef Dense vec
-        cdef list expect = []
-        for i in range(self.num_diffusion):
-            c_op = self.c_ops[i]
-            vec = c_op.matmul_data(t, state)
-            expect.append(trace_oper_ket_dense(vec))
-        return expect
+        return [(<QobjEvo> op).expect_data(t, state) for op in self.c_ops]
 
     cpdef void set_state(self, double t, Data state_raw) except *:
         cdef int n, l
