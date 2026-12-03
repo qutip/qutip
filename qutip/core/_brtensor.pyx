@@ -241,7 +241,8 @@ cdef class _BlochRedfieldElement(_BaseElement):
     cpdef double _compute_spectrum(self, double t) except *:
         "Compute the skew, spectrum and dw_min"
         cdef double[:] eigvals = self.H.eigenvalues(t)
-        cdef double dw, dw_min = np.inf, s0
+        cdef double dw, s0
+        cdef double dw_min = np.inf
         cdef size_t row, col
         cdef Coefficient spectra = self.spectra
         cdef SpectraCoefficient spec = (

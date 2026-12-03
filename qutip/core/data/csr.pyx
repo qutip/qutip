@@ -403,7 +403,6 @@ cdef class Sorter:
                 _sorter_swap(matrix.data + ptr, matrix.data + ptr+2)
             return
 
-
         # Now we actually have to do the sort properly.  It's easiest just to
         # copy the data into a temporary structure.
         cdef size_t realloc_size
