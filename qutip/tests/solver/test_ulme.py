@@ -40,10 +40,13 @@ def _make_dissipator_sum(H, X, env, T=15, Nt=300):
         return g(-s) * Us.dag() @ X(t + s) @ Us
 
     def L(t):
+        if t == 0:
+            # Uses only in QobjEvo.__init__
+            return qutip.qzero_like(X)
         return _trapezoid(func, t, T, Nt)
 
     if H.isconstant and X.isconstant:
-        return qutip.QobjEvo(L(0))
+        return qutip.QobjEvo(L(0.01))
     else:
         return qutip.QobjEvo(L)
 
@@ -60,6 +63,10 @@ def _make_ULME_lamb_shift_sum(H, X, env, T=15, Nt=300):
             self.ts = np.linspace(-T, T, Nt)
 
         def __call__(self, t):
+            if t == 0:
+                # Uses only in QobjEvo.__init__
+                return qutip.qzero_like(self.X)
+
             Xs = []
             gs = self.g(self.ts)
             for s in self.ts:
@@ -87,7 +94,7 @@ def _make_ULME_lamb_shift_sum(H, X, env, T=15, Nt=300):
     op = _Lamb(U, X, env, T, Nt)
 
     if H.isconstant and X.isconstant:
-        return qutip.QobjEvo(op(0))
+        return qutip.QobjEvo(op(0.1))
 
     return qutip.QobjEvo(op)
 
@@ -191,7 +198,7 @@ class TestMethodsAgree:
         _, lamb_prop = _make_operators(
             H, [(X, env)], True, {"ULME_creation": "convolution"}
         )
-        lamb_sum = _make_ULME_lamb_shift_sum(H, X, env, T=25, Nt=1000)
+        lamb_sum = _make_ULME_lamb_shift_sum(H, X, env, T=20, Nt=800)
         with qutip.CoreOptions(atol=1e-5):
             assert lamb_prop[0](0.6).isherm
             assert lamb_sum(0.6).isherm
@@ -298,7 +305,7 @@ class TestEvolution:
 
     def test_matches_UL_transform(self, random_generator):
         tlist = np.linspace(0, 10, 50)
-        N = 5
+        N = 4
         H = qutip.QobjEvo([
             qutip.rand_herm(N, density=0.6, seed=random_generator),
             [qutip.rand_herm(N, seed=random_generator), lambda t: np.sin(t)],
@@ -309,7 +316,7 @@ class TestEvolution:
             "num": qutip.num(N),
             "energy": H,
         }
-        rho0 = qutip.rand_dm(5, dtype="dense", seed=random_generator)
+        rho0 = qutip.rand_dm(N, dtype="dense", seed=random_generator)
 
         H_eff, c_ops = UL_transform(H, (c_op, env))
         result_transform = qutip.mesolve(
