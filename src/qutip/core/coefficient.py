@@ -14,6 +14,9 @@ import glob
 import importlib
 import warnings
 import numbers
+import glob
+import shutil
+import time
 from collections import defaultdict
 from pathlib import Path
 try:
@@ -300,13 +303,13 @@ class CompilationOptions(QutipOptions):
         import cython
         import filelock
         import setuptools
-        _use_cython = True
+        _has_cython = qset.tmproot is not None
     except ImportError:
-        _use_cython = False
+        _has_cython = False
         WARN_MISSING_MODULE[0] = 1
 
     _options = {
-        "use_cython": _use_cython,
+        "use_cython": _has_cython,
         "try_parse": True,
         "static_types": True,
         "accept_int": None,
@@ -320,6 +323,22 @@ class CompilationOptions(QutipOptions):
     }
     _settings_name = "compile"
 
+    @classmethod
+    def _ensure_cython_available(cls, use_cython):
+        if use_cython and not cls._has_cython:
+            raise RuntimeError(
+                "`cython`, `setuptools`, `filelock` and `platformdirs` are "
+                "required for compilation of string coefficents. "
+                "At least one of them could be imported."
+            )
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self._ensure_cython_available(self["use_cython"])
+
+
+CompilationOptions._properties["use_cython"] =\
+    CompilationOptions._ensure_cython_available
 
 # Create the default instance in settings.
 qset.compile = CompilationOptions()
@@ -328,34 +347,120 @@ qset.compile = CompilationOptions()
 # Version number of the Coefficient
 COEFF_VERSION = "1.3"
 
-try:
-    root = Path(qset.tmproot) / f"qutip_coeffs_{COEFF_VERSION}"
-    qset.coeffroot = root
-except OSError:
-    qset.coeffroot = "."
+
+def _erase_if_empty(folder):
+    try:
+        folder.rmdir()
+    except OSError:
+        pass
 
 
-def clean_compiled_coefficient(all=False):
+if qset.compile["use_cython"]:
+    try:
+        root = Path(qset.tmproot) / f"qutip_coeffs_{COEFF_VERSION}"
+        first_use = not root.exists()
+        qset.coeffroot = root
+        if first_use:
+            old = Path.home() / ".qutip"
+            folders = old.glob("qutip_coeffs_*")
+            for folder in folders:
+                _erase_if_empty(folder)
+            _erase_if_empty(old)
+            if old.is_dir():
+                warnings.warn(
+                    f"QuTiP now stores compiled string coefficients in {root}."
+                    f" Previous caches in {old} are no longer used and can"
+                    f" be removed with qutip.clean_compiled_coefficient().",
+                    stacklevel=2,
+                )
+    except (OSError, TypeError):
+        qset.coeffroot = "."
+
+
+def clean_compiled_coefficient(all_version=False, age=0, sources=True):
     """
-    Remove previouly compiled string Coefficient.
+    Remove cached compiled string coefficients.
 
-    Parameter:
+    The cache in ``qutip.settings.tmproot`` and the legacy ``~/.qutip``
+    folder are cleaned. If ``tmproot`` was changed, the cache at the
+    previous location is not affected.
+
+    Parameters
     ----------
-    all: bool
-        If not `all`, it will remove only previous version.
+    all_version : bool, default: False
+        If False, only the folders of previous coefficient format versions
+        are removed, and the current one is kept.
+        If True, the current folder is removed as well, and string
+        coefficients will be recompiled when next used.
+
+    age: int
+        Only remove coefficients not compiled or imported in the last ``age``
+        days. With 0, everything selected is removed.
+
+    sources: bool, default: True
+        Also remove ``.cpp`` and ``.lock`` files, whatever their age.
+        Do not use while a compilation is running.
     """
-    import glob
-    import shutil
-    tmproot = qset.tmproot
-    active = qset.coeffroot
-    folders = glob.glob(str(Path(tmproot) / 'qutip_coeffs_') + "*")
-    if all:
-        shutil.rmtree(active)
-    for folder in folders:
-        if folder != active:
-            shutil.rmtree(folder)
-    # Recreate the empty folder.
-    qset.coeffroot = qset.coeffroot
+    now = time.time()
+
+    def _rm(files):
+        for file in files:
+            try:
+                file.unlink()
+            except OSError:
+                pass
+
+    def _rmdir(folder):
+        # Remove folder if empty
+        try:
+            folder.rmdir()
+        except OSError:
+            pass
+
+    def _clean_dir(folder):
+        if sources:
+            _rm(folder.glob("*.lock"))
+            _rm(folder.glob("*.cpp"))
+
+        coeffs = [file.name.split(".")[0] for file in folder.glob("*.pyx")]
+        for coeff in coeffs:
+            files = list(folder.glob(coeff + "*"))
+            try:
+                newest = max(f.stat().st_mtime for f in files)
+            except (OSError, ValueError):
+                continue
+            if age <= 0 or (now - newest) / 86400 > age:
+                _rm(files)
+
+    if qset.tmproot:
+        roots = [Path(qset.tmproot)]
+    else:
+        roots = []
+
+    try:
+        legacy = Path.home() / ".qutip"
+        roots.append(legacy)
+    except RuntimeError:
+        legacy = None
+
+    if qset.coeffroot:
+        active = Path(qset.coeffroot).resolve()
+    else:
+        active = None
+
+    for root in roots:
+        for folder in root.resolve().glob("qutip_coeffs_*"):
+            if folder != active:
+                if age <= 0:
+                    shutil.rmtree(folder, ignore_errors=True)
+                else:
+                    _clean_dir(folder)
+                    _rmdir(folder)
+
+    if all_version and active:
+        _clean_dir(active)
+    if legacy:
+        _rmdir(legacy)
 
 
 def proj(x):
@@ -419,8 +524,9 @@ def coeff_from_str(base, args, args_ctypes, compile_opt=None, **_):
     if not compile_opt['use_cython']:
         if WARN_MISSING_MODULE[0]:
             warnings.warn(
-                "`cython`, `setuptools` and `filelock` are required for "
-                "compilation of string coefficents. Falling back on `eval`.")
+                "`cython`, `setuptools`, `filelock` and `platformdirs` are "
+                "required for compilation of string coefficents. "
+                "Falling back on `eval`.")
             # Only warns once.
             WARN_MISSING_MODULE[0] = 0
         return StrFunctionCoefficient(base, args)
@@ -465,6 +571,10 @@ def try_import(file_name, parsed_in):
 
     if mod.parsed_code == parsed_in:
         # Coefficient found!
+        try:
+            os.utime(mod.__file__)
+        except OSError:
+            pass
         return mod.StrCoefficient
     else:
         raise ValueError("string hash collision, change the string "

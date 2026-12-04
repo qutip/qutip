@@ -42,5 +42,3 @@ def test_mp_context_override():
     with pytest.raises(TypeError):
         settings.mp_context = 42
     assert settings.mp_context is None
-
-
