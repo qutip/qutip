@@ -12,7 +12,7 @@ name = "qutip"
 dynamic = ["version"]
 description = "QuTiP: The Quantum Toolbox in Python"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 license = "BSD-3-Clause"
 keywords = ["quantum", "physics", "dynamics"]
 authors = [
@@ -43,7 +43,7 @@ classifiers = [
 ]
 # While updating the dependencies also update installation.rst
 dependencies = [
-    "numpy>=1.23.2",
+    "numpy>=1.26.0",
     "scipy>=1.13,!=1.16.0,!=1.17.0",
     "packaging",
 ]
@@ -58,8 +58,8 @@ Funding = "https://github.com/sponsors/qutip"
 
 [project.optional-dependencies]
 graphics = ["matplotlib>=3.9"]
-runtime_compilation = ["cython>=0.29.34", "filelock", "setuptools"]
-semidefinite = ["cvxpy>=1.3", "cvxopt"]
+runtime_compilation = ["cython>=0.29.37", "filelock", "setuptools"]
+semidefinite = ["cvxpy>=1.4", "cvxopt"]
 ipython = ["ipython"]
 extras = [
   "loky",
@@ -67,12 +67,26 @@ extras = [
   "mpmath",
 ]
 mpi = ["mpi4py"]
+mkl = [
+    "pydiso>=0.3.1"
+]
 full = [
-  "qutip[graphics,runtime_compilation,semidefinite,ipython,extras]",
+  "qutip[graphics,runtime_compilation,semidefinite,ipython,extras,mkl]",
 ]
 
 [dependency-groups]
 tests = ["pytest>=7.2", "pytest-rerunfailures"]
+
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "slow: Mark a test as taking a long time to run, and so can be skipped with `pytest -m \"not slow\"`.",
+    "repeat(n): Repeat the given test 'n' times.",
+    "requires_cython: Mark that the given test requires Cython to be installed.  Such tests will be skipped if Cython is not available.",
+    "requires_multiprocessing: Mark that the given test needs multiprocessing.  Such tests will be skipped on platforms that do not support multiprocessing (currently just emscripten).",
+    "mpi: Use mpi4py",
+]
 
 [tool.meson-python.args]
 # Force activation of the Visual Studio environment on Windows (ignored on other platforms);
@@ -85,6 +99,7 @@ manylinux-x86_64-image = "manylinux_2_28"
 build-frontend = "build"
 
 [tool.towncrier]
+package_dir = "src"
 directory = "doc/changes"
 filename = "doc/changelog.rst"
 name = "QuTiP"
@@ -134,10 +149,20 @@ showcontent = false
 [tool.coverage.run]
 source = ["qutip"]
 parallel = true
+omit = [
+    "*/qutip/solver/sode/_noise.py",
+    "*/test_with_qip*/qutip_qip/*",
+]
+relative_files = true
+
+[tool.coverage.report]
+exclude_also = [
+    "raise NotImplementedError",
+]
 
 [tool.coverage.paths]
 qutip = [
-    "qutip/",
+    "src/qutip/",
     "*/site-packages/qutip/",        # posix installs
     "*\\site-packages\\qutip\\",     # windows installs
 ]

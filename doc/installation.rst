@@ -36,15 +36,17 @@ The following packages are currently required:
 +----------------+--------------+
 | Package        | Version      |
 +================+==============+
-| **Python**     | 3.11+        |
+| **Python**     | 3.12+        |
 +----------------+--------------+
-| **NumPy**      | 1.23.2+      |
+| **NumPy**      | 1.26.0+      |
 +----------------+--------------+
 | **SciPy**      | 1.13+        |
 +----------------+--------------+
 
 
 In addition, there are several optional packages that provide additional functionality:
+
+.. _install-optional:
 
 .. cssclass:: table-striped
 
@@ -57,7 +59,11 @@ In addition, there are several optional packages that provide additional functio
 | ``setuptools``           |              | Hamiltonians. Cython will require a C++ compiler.   |
 | ``filelock``             |              |                                                     |
 +--------------------------+--------------+-----------------------------------------------------+
-| ``cvxpy``                | 1.3+         | Needed to calculate diamond norms.                  |
+| ``cython``               | 0.29.37+     | Needed for compiling some time-dependent            |
+| ``setuptools``           |              | Hamiltonians. Cython will require a C++ compiler.   |
+| ``filelock``             |              |                                                     |
++--------------------------+--------------+-----------------------------------------------------+
+| ``cvxpy``                | 1.4+         | Needed to calculate diamond norms.                  |
 +--------------------------+--------------+-----------------------------------------------------+
 | ``pytest``,              | 7.2+         | For running the test suite.                         |
 | ``pytest-rerunfailures`` |              |                                                     |
@@ -66,6 +72,13 @@ In addition, there are several optional packages that provide additional functio
 +--------------------------+--------------+-----------------------------------------------------+
 | ``tqdm``                 |              | Extra progress bars back-end.                       |
 +--------------------------+--------------+-----------------------------------------------------+
+| ``pydiso``               |              | Intel oneMKL PARDISO sparse direct solver           |
+|                          |              | for supported x86-64 platforms. See the             |
+|                          |              | `pydiso installation documentation`_ and            |
+|                          |              | :ref:`steady-mkl` for availability and usage.       |
++--------------------------+--------------+-----------------------------------------------------+
+
+.. _pydiso installation documentation: https://github.com/simpeg/pydiso#installation
 
 In addition, there are several additional packages that are not dependencies, but may give you a better programming experience.
 `IPython <https://ipython.org/>`_ provides an improved text-based Python interpreter that is far more full-featured that the default interpreter, and runs in a terminal.
@@ -232,21 +245,37 @@ You can then follow the :ref:`installation from source <install-from-source>` se
 Verifying the Installation
 ==========================
 
-QuTiP includes a collection of built-in test scripts to verify that an installation was successful.
-To run the suite of tests scripts you must also have the ``pytest`` testing library.
+To quickly check that QuTiP can be imported, run:
 
 .. code-block:: bash
 
-   pytest .
+   python -c "import qutip; qutip.about()"
 
-This will take between 10 and 30 minutes, depending on your computer.
+This prints the versions of QuTiP and its main dependencies (see :ref:`install-about`).
+
+QuTiP's test suite is not included in the installed package; it lives in the ``tests`` directory of the source repository.
+To run it, get the source matching your installed QuTiP version and install the testing requirements:
+
+.. code-block:: bash
+
+   git clone --depth 1 --branch v<version> https://github.com/qutip/qutip.git
+   cd qutip
+   python -m pip install --group tests
+   python -m pytest tests
+
+Replace ``<version>`` with the version printed by ``qutip.about()``, for example ``v5.3.1``.
+The source checkout does not need to be built: the tests run against the QuTiP you have already installed.
+The header printed by ``pytest`` shows which QuTiP installation is being tested.
+
+The full test suite takes between 10 and 30 minutes, depending on your computer.
+For a quicker check, skip the slowest tests with ``python -m pytest tests -m "not slow"``.
+
 At the end, the testing report should report a success; it is normal for some tests to be skipped, and for some to be marked "xfail" in yellow.
 Skips may be tests that do not run on your operating system, or tests of optional components that you have not installed the dependencies for.
-If any failures or errors occur, please check that you have installed all of the required modules.
-See the next section on how to check the installed versions of the QuTiP dependencies.
+If any failures or errors occur, please check that you have installed all of the required modules (see :ref:`install-about`), and that the source checkout matches your installed QuTiP version.
 If these tests still fail, then head on over to the `QuTiP Discussion Board <https://groups.google.com/g/qutip>`_ or `the GitHub issues page <https://github.com/qutip/qutip/issues>`_ and post a message detailing your particular issue.
 
-If the ``mpi4py`` module is installed, the test suide will also run a set of tests checking the MPI capabilities of QuTiP.
+If the ``mpi4py`` module is installed, the test suite will also run a set of tests checking the MPI capabilities of QuTiP.
 If the MPI backend on your system is not configured correctly, these tests may sometimes cause the test suite to crash or hang.
 Please make sure that you are using the latest versions of ``mpi4py`` and the MPI backend.
 If the tests still crash or hang, try running pytest with the ``-s`` option to display any potential error or warning messages from the MPI backend.

@@ -1,0 +1,1 @@
+Speed up ``steadystate`` and other functions that open ``CoreOptions`` contexts by not re-applying options whose value did not change.
