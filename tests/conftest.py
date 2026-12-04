@@ -155,12 +155,11 @@ def pytest_runtest_makereport(item, call):
             report.longrepr = f"{report.longrepr}\n\n{props_str}"
 
 
-def pytest_sessionstart(session):
-    print("Run global seed:", SEEDSEQ.entropy)
-    default_type = type(np.random.default_rng().bit_generator)
-    print("Type of bit generator:", default_type.__name__)
-
-
 def pytest_report_header(config):
     import qutip
-    return f"qutip: {qutip.__version__} ({os.path.dirname(qutip.__file__)})"
+    default_type = type(np.random.default_rng().bit_generator)
+    return [
+        f"qutip: {qutip.__version__} ({os.path.dirname(qutip.__file__)})",
+        f"Run global seed: {SEEDSEQ.entropy}",
+        f"Type of bit generator: {default_type.__name__}",
+    ]
