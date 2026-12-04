@@ -103,3 +103,34 @@ class TestOptionsOverhead:
         with CoreOptions(default_dtype_scope=current):
             pass
         assert applied == []
+
+    def test_setitem_only_rebuilds_on_effective_change(self):
+        rebuilds = 0
+
+        class DummyDispatcher:
+            def rebuild_lookup(self):
+                nonlocal rebuilds
+                rebuilds += 1
+
+        dummy = DummyDispatcher()
+        dispatchers = qutip.core.data.to.dispatchers
+        dispatchers.append(dummy)
+        try:
+            with CoreOptions():
+                # Unchanged scope and alias-equivalent dtype should not rebuild.
+                settings.core["default_dtype_scope"] = "creation"
+                settings.core["default_dtype"] = "core"
+                assert rebuilds == 0
+
+                # Changing dtype to CSR rebuilds once; setting alias "csr" does not.
+                settings.core["default_dtype"] = "CSR"
+                assert rebuilds == 1
+                settings.core["default_dtype"] = "csr"
+                settings.core["default_dtype"] = qutip.core.data.CSR
+                assert rebuilds == 1
+
+                # Invalid scope still raises ValueError.
+                with pytest.raises(ValueError):
+                    settings.core["default_dtype_scope"] = "invalid"
+        finally:
+            dispatchers.remove(dummy)

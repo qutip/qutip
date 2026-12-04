@@ -385,3 +385,32 @@ def test_np_convergence_prop():
             propagator_max_iter=1, propagator_T=0.1
         )
     assert "Did not converge" in str(err.value)
+
+
+def test_steadystate_does_not_rebuild_dispatchers():
+    rebuilds = 0
+
+    class DummyDispatcher:
+        def rebuild_lookup(self):
+            nonlocal rebuilds
+            rebuilds += 1
+
+    dummy = DummyDispatcher()
+    dispatchers = qutip.core.data.to.dispatchers
+    dispatchers.append(dummy)
+    try:
+        H = qutip.sigmaz() + 0.3 * qutip.sigmax()
+        c_ops = [qutip.destroy(2)]
+        with qutip.CoreOptions(atol=1e-6):
+            rho_ss = qutip.steadystate(H, c_ops)
+            assert rho_ss.isherm
+            assert qutip.settings.core["atol"] == 1e-6
+        assert rebuilds == 0
+
+        with qutip.CoreOptions(default_dtype_scope="full", atol=1e-6):
+            rho_ss = qutip.steadystate(H, c_ops)
+            assert rho_ss.isherm
+            assert qutip.settings.core["default_dtype_scope"] == "full"
+            assert qutip.settings.core["atol"] == 1e-6
+    finally:
+        dispatchers.remove(dummy)
