@@ -266,7 +266,6 @@ To run it, get the source matching your installed QuTiP version and install the 
 Replace ``<version>`` with the version printed by ``qutip.about()``, for example ``v5.3.1``.
 The source checkout does not need to be built: the tests run against the QuTiP you have already installed.
 The header printed by ``pytest`` shows which QuTiP installation is being tested.
-``pip install --group`` requires pip 25.1 or newer; with an older pip, install the packages listed in the ``tests`` dependency group of ``pyproject.toml`` (``pytest`` and ``pytest-rerunfailures``) directly.
 
 The full test suite takes between 10 and 30 minutes, depending on your computer.
 For a quicker check, skip the slowest tests with ``python -m pytest tests -m "not slow"``.
