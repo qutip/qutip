@@ -77,6 +77,17 @@ full = [
 [dependency-groups]
 tests = ["pytest>=7.2", "pytest-rerunfailures"]
 
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "slow: Mark a test as taking a long time to run, and so can be skipped with `pytest -m \"not slow\"`.",
+    "repeat(n): Repeat the given test 'n' times.",
+    "requires_cython: Mark that the given test requires Cython to be installed.  Such tests will be skipped if Cython is not available.",
+    "requires_multiprocessing: Mark that the given test needs multiprocessing.  Such tests will be skipped on platforms that do not support multiprocessing (currently just emscripten).",
+    "mpi: Use mpi4py",
+]
+
 [tool.meson-python.args]
 # Force activation of the Visual Studio environment on Windows (ignored on other platforms);
 # Otherwise, meson would pick the first C++ compiler on PATH, which is often Strawberry Perl's MinGW g++, but MSVC is expected by qutip.
@@ -88,6 +99,7 @@ manylinux-x86_64-image = "manylinux_2_28"
 build-frontend = "build"
 
 [tool.towncrier]
+package_dir = "src"
 directory = "doc/changes"
 filename = "doc/changelog.rst"
 name = "QuTiP"
@@ -137,10 +149,20 @@ showcontent = false
 [tool.coverage.run]
 source = ["qutip"]
 parallel = true
+omit = [
+    "*/qutip/solver/sode/_noise.py",
+    "*/test_with_qip*/qutip_qip/*",
+]
+relative_files = true
+
+[tool.coverage.report]
+exclude_also = [
+    "raise NotImplementedError",
+]
 
 [tool.coverage.paths]
 qutip = [
-    "qutip/",
+    "src/qutip/",
     "*/site-packages/qutip/",        # posix installs
     "*\\site-packages\\qutip\\",     # windows installs
 ]

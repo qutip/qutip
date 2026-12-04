@@ -1,0 +1,1 @@
+The test suite is no longer shipped with QuTiP and ``qutip.tests`` has been removed. To run the tests, use ``pytest tests`` from a source checkout.
