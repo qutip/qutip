@@ -1,5 +1,5 @@
 """This file provides tests for expect specialisation. For tests at Qobj level
-see `qutip/tests/core/test_expect.py`"""
+see `tests/core/test_expect.py`"""
 
 import pytest
 import numpy as np

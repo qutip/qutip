@@ -233,7 +233,6 @@ jobs:
           pip list
 
       - name: Install QuTiP and dependencies
-        working-directory: ${{ runner.temp }}
         env: # Use env var to avoid issue with embedded quotes
           CONDA_EXTRA_PKGS: ${{ matrix.conda-extra-pkgs }}
         run: |
@@ -255,7 +254,6 @@ jobs:
             conda install $CORE_DEP
           fi
 
-          cp "${{ github.workspace }}"/qutip*.whl .
           WHEEL=$( echo qutip*.whl )
           echo $WHEEL
 
@@ -270,7 +268,6 @@ jobs:
           fi
 
       - name: Package information
-        working-directory: ${{ runner.temp }}
         run: |
           if [[ "${{ matrix.no-conda }}" ]]; then
             pip list
@@ -280,14 +277,10 @@ jobs:
           python -c "import qutip; qutip.about()"
 
       - name: Run tests
-        working-directory: ${{ runner.temp }}
         # If our tests are running for longer than an hour, _something_ is wrong
         # somewhere.  The GitHub default is 6 hours, which is a bit long to wait
         # to see if something hung.
         timeout-minutes: 60
-        env:
-          COVERAGE_FILE: ${{ github.workspace }}/.coverage
-          COVERAGE_RCFILE: ${{ github.workspace }}/pyproject.toml
         run: |
           if [[ -n "${{ matrix.openmp }}" ]]; then
             # Force OpenMP runs to use more threads, even if there aren't
@@ -296,13 +289,11 @@ jobs:
             export QUTIP_NUM_PROCESSES=2
           fi
 
-          QUTIP_TESTS=$(python -c "import pathlib, qutip; print(pathlib.Path(qutip.__file__).parent / 'tests')")
           PYTEST_OPTIONS="-Werror --strict-config --strict-markers --fail-slow=300 --durations=0 --durations-min=1.0 --verbosity=1 --cov=qutip --cov-report= --color=yes"
 
-          echo "QUTIP_TESTS=$QUTIP_TESTS" >> "$GITHUB_ENV"
           echo "PYTEST_OPTIONS=$PYTEST_OPTIONS" >> "$GITHUB_ENV"
 
-          pytest $PYTEST_OPTIONS ${{ matrix.pytest-extra-options }} "$QUTIP_TESTS"
+          pytest $PYTEST_OPTIONS ${{ matrix.pytest-extra-options }} tests
           # Above flags are:
           #  -Werror
           #     treat warnings as errors
@@ -331,17 +322,14 @@ jobs:
         if: matrix.mpi
         timeout-minutes: 5
         env:
-          COVERAGE_FILE: ${{ github.workspace }}/.coverage
-          COVERAGE_RCFILE: ${{ github.workspace }}/pyproject.toml
-          QUTIP_TOOLS: ${{ github.workspace }}/tools
           # By default, the max. number of allowed worker processes in openmpi is
           # (number of physical cpu cores) - 1.
           # We only have 2 physical cores, but we want to test mpi_pmap with 2 workers.
           PRTE_MCA_rmaps_default_mapping_policy: :oversubscribe
         run: |
-          python $QUTIP_TOOLS/mpi_info.py
+          python tools/mpi_info.py
           which mpirun && mpirun --version
-          mpirun -n 2 pytest $PYTEST_OPTIONS ${{ matrix.pytest-extra-options }} "$QUTIP_TESTS" --with-mpi -m mpi
+          mpirun -n 2 pytest $PYTEST_OPTIONS ${{ matrix.pytest-extra-options }} tests --with-mpi -m mpi --cov-append
 
       - name: Upload to Coveralls
         env:
@@ -365,7 +353,8 @@ jobs:
           CIBW_PLATFORM: pyodide
           CIBW_BUILD: ${{ matrix.build }}-*
           CIBW_TEST_GROUPS: tests
-          CIBW_TEST_COMMAND: python -m pytest --color=yes --pyargs qutip
+          CIBW_TEST_SOURCES: tests pyproject.toml
+          CIBW_TEST_COMMAND: python -m pytest --color=yes tests
 
   towncrier-check:
     name: Verify Towncrier entry added
