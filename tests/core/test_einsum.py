@@ -20,6 +20,7 @@ _oper_ket = qutip.operator_to_vector(
     qutip.tensor(qutip.sigmax(), qutip.sigmay())
 )
 _oper_bra = _oper_ket.dag()
+_ket_12q = qutip.rand_ket([2] * 12, seed=1)
 
 
 @pytest.mark.parametrize(["subscripts", "operands", "expected", "out_dims"], [
@@ -69,9 +70,31 @@ _oper_bra = _oper_ket.dag()
         None,
         id="operator_ket_bra_inner_product",
     ),
+    pytest.param(
+        "ij,jk", [qutip.sigmax(), qutip.sigmaz()],
+        qutip.sigmax() @ qutip.sigmaz(), None,
+        id="implicit_output",
+    ),
+    pytest.param(
+        "ij,ja->ia", [qutip.sigmax(), qutip.basis(2, 0)],
+        qutip.basis(2, 1), None,
+        id="operator_on_ket",
+    ),
+    pytest.param(
+        "ai,ib->", [qutip.basis(2, 0).dag(), qutip.basis(2, 0)],
+        1, None,
+        id="bra_ket_inner_product",
+    ),
+    pytest.param(
+        "Ac,abcdefghijklZ->abAdefghijklZ", [qutip.sigmax(), _ket_12q],
+        qutip.expand_operator(qutip.sigmax(), [2] * 12, 2) @ _ket_12q, None,
+        id="gate_on_12_qubit_ket",
+    ),
 ])
 def test_einsum(subscripts, operands, expected, out_dims):
     res = einsum(subscripts, *operands, out_dims=out_dims)
+    scalar = not isinstance(expected, qutip.Qobj)
+    assert isinstance(res, complex if scalar else qutip.Qobj)
     assert res == expected
 
 
@@ -108,3 +131,22 @@ def test_einsum(subscripts, operands, expected, out_dims):
 def test_einsum_rejects_implicit_transpose(subscripts, operands):
     with pytest.raises(ValueError):
         einsum(subscripts, *operands)
+
+
+@pytest.mark.parametrize(["subscripts", "operands", "out_dims"], [
+    pytest.param(
+        "ij,jk->ik", [qutip.sigmax()], None,
+        id="too_few_operands",
+    ),
+    pytest.param(
+        "ijk", [qutip.sigmax()], None,
+        id="too_many_labels",
+    ),
+    pytest.param(
+        "ij,jk->ik", [qutip.sigmax(), qutip.sigmaz()], [[4], [1]],
+        id="out_dims_with_other_shape",
+    ),
+])
+def test_einsum_rejects_bad_input(subscripts, operands, out_dims):
+    with pytest.raises(ValueError):
+        einsum(subscripts, *operands, out_dims=out_dims)
