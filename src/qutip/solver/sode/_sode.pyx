@@ -1,11 +1,41 @@
-#cython: language_level=3
-
+from libc.math cimport sqrt
+from libc.string cimport memcpy, memset
 from qutip.core import data as _data
 from qutip.core.cy.qobjevo cimport QobjEvo
-from qutip.core.data cimport Data, Dense, imul_dense, iadd_dense
+from qutip.core.data cimport Data, Dense, iadd_dense
 cimport cython
 from qutip.solver.sode.ssystem cimport BaseStochasticSystem, TaylorStochasticSystem
 import numpy as np
+
+
+cdef double INV_SQRT3 = 1/sqrt(3.)
+
+
+cdef inline Data _assign(Data dst, Data src):
+    if type(dst) is not Dense or type(src) is not Dense:
+        return src.copy()
+
+    cdef Dense d = <Dense> dst
+    cdef Dense s = <Dense> src
+    cdef size_t size = d.shape[0] * d.shape[1] * sizeof(double complex)
+
+    if (
+        d.fortran == s.fortran
+        and d.shape[0] == s.shape[0]
+        and d.shape[1] == s.shape[1]
+    ):
+        memcpy(d.data, s.data, size)
+    else:
+        memset(d.data, 0, size)
+        iadd_dense(d, s, 1.)
+    return d
+
+
+cdef inline Data _add_into(Data dst, Data x, Data y, double complex scale):
+    """
+    Return x + scale * y, written into dst when possible.
+    """
+    return _data.iadd(_assign(dst, x), y, scale)
 
 
 cdef class Euler:
@@ -22,13 +52,28 @@ cdef class Euler:
         double[:, :, ::1] dW, int num_step
     ):
         cdef int i
+        cdef Data new_state
+        state = state.copy()  # Private copy, the steps overwrite Dense states in place.
+
+        # Scratch buffer handed to every step.
+        # A step may accumulate into it and return it, the previous state then becomes the next scratch.
+        cdef Data out = _data.zeros_like(state)
+        self._allocate(state)
+
         for i in range(num_step):
-            state = self.step(t + i * dt, state, dt, dW[i, :, :])
+            new_state = self.step(t + i * dt, state, dt, dW[i, :, :], out)
+            if new_state is out:
+                out = state
+            state = new_state
         return state
+
+    cdef void _allocate(self, Data state):
+        """Allocate the scratch states a step needs, once per run."""
+        pass
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
-    cdef Data step(self, double t, Data state, double dt, double[:, :] dW):
+    cdef Data step(self, double t, Data state, double dt, double[:, :] dW, Data out):
         """
         Integration scheme:
         Basic Euler order 0.5
@@ -41,24 +86,34 @@ cdef class Euler:
         cdef list expect
 
         cdef Data a = system.drift(t, state)
-        b = system.diffusion(t, state)
+        cdef list b = system.diffusion(t, state)
 
         if self.measurement_noise:
             expect = system._shift(t, state)
             for i in range(system.num_diffusion):
                 dW[0, i] -= expect[i].real * dt
 
-        cdef Data new_state = _data.add(state, a, dt)
+        out = _add_into(out, state, a, dt)
         for i in range(system.num_diffusion):
-            new_state = _data.add(new_state, b[i], dW[0, i])
-        return new_state
+            out = _data.iadd(out, b[i], dW[0, i])
+        return out
 
 
 cdef class Platen(Euler):
+    cdef Data _d1, _Vt
+    cdef list _Vp, _Vm
+
+    cdef void _allocate(self, Data state):
+        cdef int n = self.system.num_diffusion
+        self._d1 = _data.zeros_like(state)
+        self._Vt = _data.zeros_like(state)
+        self._Vp = [_data.zeros_like(state) for _ in range(n)]
+        self._Vm = [_data.zeros_like(state) for _ in range(n)]
+
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.cdivision(True)
-    cdef Data step(self, double t, Data state, double dt, double[:, :] dW):
+    cdef Data step(self, double t, Data state, double dt, double[:, :] dW, Data out):
         """
         Platen rhs function for both master eq and schrodinger eq.
         dV = -iH* (V+Vt)/2 * dt + (d1(V)+d1(Vt))/2 * dt
@@ -72,38 +127,36 @@ cdef class Platen(Euler):
         """
         cdef BaseStochasticSystem system = self.system
         cdef int i, j, num_ops = system.num_diffusion
-        cdef double sqrt_dt = np.sqrt(dt)
+        cdef double sqrt_dt = sqrt(dt)
         cdef double sqrt_dt_inv = 0.25 / sqrt_dt
         cdef double dw, dw2, dw2p, dw2m
+        cdef Data a, d1, Vt
+        cdef list d2, d2p, d2m, expect
 
-        cdef Data d1 = _data.add(state, system.drift(t, state), dt)
-        cdef list d2 = system.diffusion(t, state)
-        cdef Data Vt, out
-        cdef list Vp, Vm
-        cdef list expect
+        a = system.drift(t, state)
+        d1 = _add_into(self._d1, state, a, dt)
+        d2 = system.diffusion(t, state)
 
         if self.measurement_noise:
             expect = system._shift(t, state)
-            for i in range(system.num_diffusion):
+            for i in range(num_ops):
                 dW[0, i] -= expect[i].real * dt
 
-        out = _data.mul(d1, 0.5)
-        Vt = d1.copy()
-        Vp = []
-        Vm = []
+        # out = (state + d1) / 2 ;  Vt = d1 + sum_i b_i dW_i
+        # Vp_i, Vm_i = d1 +/- b_i sqrt(dt)
+        out = _add_into(out, state, a, 0.5 * dt)
+        Vt = _assign(self._Vt, d1)
         for i in range(num_ops):
-            Vp.append(_data.add(d1, d2[i], sqrt_dt))
-            Vm.append(_data.add(d1, d2[i], -sqrt_dt))
-            Vt = _data.add(Vt, d2[i], dW[0, i])
+            self._Vp[i] = _add_into(self._Vp[i], d1, d2[i], sqrt_dt)
+            self._Vm[i] = _add_into(self._Vm[i], d1, d2[i], -sqrt_dt)
+            Vt = _data.iadd(Vt, d2[i], dW[0, i])
 
-        d1 = system.drift(t, Vt)
-        out = _data.add(out, d1, 0.5 * dt)
-        out = _data.add(out, state, 0.5)
+        out = _data.iadd(out, system.drift(t, Vt), 0.5 * dt)
         for i in range(num_ops):
-            d2p = system.diffusion(t, Vp[i])
-            d2m = system.diffusion(t, Vm[i])
+            d2p = system.diffusion(t, self._Vp[i])
+            d2m = system.diffusion(t, self._Vm[i])
             dw = dW[0, i] * 0.25
-            out = _data.add(out, d2[i], 2 * dw)
+            out = _data.iadd(out, d2[i], 2 * dw)
 
             for j in range(num_ops):
                 if i == j:
@@ -113,20 +166,36 @@ cdef class Platen(Euler):
                 else:
                     dw2p = sqrt_dt_inv * dW[0, i] * dW[0, j]
                     dw2m = -dw2p
-                out = _data.add(out, d2p[j], dw2p)
-                out = _data.add(out, d2m[j], dw2m)
+                out = _data.iadd(out, d2p[j], dw2p)
+                out = _data.iadd(out, d2m[j], dw2m)
 
         return out
 
 
 cdef class Explicit15(Euler):
+    cdef Data _V
+    cdef list _v2p, _v2m, _p2p, _p2m
+    cdef double[::1] _dw, _dz, _dwp, _dwm
+
     def __init__(self, BaseStochasticSystem system):
         self.system = system
+
+    cdef void _allocate(self, Data state):
+        cdef int n = self.system.num_diffusion
+        self._V = _data.zeros_like(state)
+        self._v2p = [_data.zeros_like(state) for _ in range(n)]
+        self._v2m = [_data.zeros_like(state) for _ in range(n)]
+        self._p2p = [[_data.zeros_like(state) for _ in range(n)] for _ in range(n)]
+        self._p2m = [[_data.zeros_like(state) for _ in range(n)] for _ in range(n)]
+        self._dw = np.empty(n)
+        self._dz = np.empty(n)
+        self._dwp = np.empty(n)
+        self._dwm = np.empty(n)
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
     @cython.cdivision(True)
-    cdef Data step(self, double t, Data state, double dt, double[:, :] dW):
+    cdef Data step(self, double t, Data state, double dt, double[:, :] dW, Data out):
         """
         Chapter 11.2 Eq. (2.13)
         Numerical Solution of Stochastic Differential Equations
@@ -134,53 +203,50 @@ cdef class Explicit15(Euler):
         """
         cdef BaseStochasticSystem system = self.system
         cdef int i, j, k, num_ops = system.num_diffusion
-        cdef double sqrt_dt = np.sqrt(dt)
+        cdef double sqrt_dt = sqrt(dt)
         cdef double sqrt_dt_inv = 1./sqrt_dt
         cdef double ddz, ddw, ddd
-        cdef double[::1] dz, dw, dwp, dwm
+        cdef double[::1] dw = self._dw, dz = self._dz, dwp = self._dwp, dwm = self._dwm
+        cdef Data V, v2p, d1, d1p, d1m
+        cdef list d2, dd2, d2p, d2m, d2pp, d2mm, d2p_all, d2m_all
+        cdef list p2p, p2m
+        cdef object t_obj = t, t_dt = t + dt, t_n = t + dt / num_ops
 
-        dw = np.empty(num_ops)
-        dz = np.empty(num_ops)
-        dwp = np.zeros(num_ops)
-        dwm = np.zeros(num_ops)
         for i in range(num_ops):
             dw[i] = dW[0, i]
-            dz[i] = 0.5 *(dW[0, i] + 1./np.sqrt(3) * dW[1, i])
+            dz[i] = 0.5 *(dW[0, i] + INV_SQRT3 * dW[1, i])
 
-        d1 = system.drift(t, state)
-        d2 = system.diffusion(t, state)
-        dd2 = system.diffusion(t + dt, state)
+        d1 = system.drift(t_obj, state)
+        d2 = system.diffusion(t_obj, state)
+        dd2 = system.diffusion(t_dt, state)
         # Euler part
-        out = _data.add(state, d1, dt)
+        out = _add_into(out, state, d1, dt)
         for i in range(num_ops):
-            out = _data.add(out, d2[i], dw[i])
+            out = _data.iadd(out, d2[i], dw[i])
 
-        V = _data.add(state, d1, dt/num_ops)
-
-        v2p = []
-        v2m = []
+        V = _add_into(self._V, state, d1, dt/num_ops)
         for i in range(num_ops):
-            v2p.append(_data.add(V, d2[i], sqrt_dt))
-            v2m.append(_data.add(V, d2[i], -sqrt_dt))
+            self._v2p[i] = _add_into(self._v2p[i], V, d2[i], sqrt_dt)
+            self._v2m[i] = _add_into(self._v2m[i], V, d2[i], -sqrt_dt)
 
-        p2p = []
-        p2m = []
+        d2p_all = []
+        d2m_all = []
         for i in range(num_ops):
-            d2p = system.diffusion(t, v2p[i])
-            d2m = system.diffusion(t, v2m[i])
+            v2p = self._v2p[i]
+            d2p = system.diffusion(t_obj, v2p)
+            d2m = system.diffusion(t_obj, self._v2m[i])
+            d2p_all.append(d2p)
+            d2m_all.append(d2m)
             ddw = (dw[i] * dw[i] - dt) * 0.25 * sqrt_dt_inv  # 1.0
-            out = _data.add(out, d2p[i], ddw)
-            out = _data.add(out, d2m[i], -ddw)
-            temp_p2p = []
-            temp_p2m = []
+            out = _data.iadd(out, d2p[i], ddw)
+            out = _data.iadd(out, d2m[i], -ddw)
+            p2p = self._p2p[i]
+            p2m = self._p2m[i]
             for j in range(num_ops):
-                temp_p2p.append(_data.add(v2p[i], d2p[j], sqrt_dt))
-                temp_p2m.append(_data.add(v2p[i], d2p[j], -sqrt_dt))
-            p2p.append(temp_p2p)
-            p2m.append(temp_p2m)
+                p2p[j] = _add_into(p2p[j], v2p, d2p[j], sqrt_dt)
+                p2m[j] = _add_into(p2m[j], v2p, d2p[j], -sqrt_dt)
 
-        out = _data.add(out, d1, -0.5*(num_ops) * dt)
-
+        out = _data.iadd(out, d1, -0.5*(num_ops) * dt)
         for i in range(num_ops):
             ddz = dz[i] * 0.5 / sqrt_dt # 1.5
             ddd = 0.25 * (dw[i] * dw[i] / 3 - dt) * dw[i] / dt # 1.5
@@ -188,22 +254,19 @@ cdef class Explicit15(Euler):
                 dwp[j] = 0
                 dwm[j] = 0
 
-            d1p = system.drift(t + dt/num_ops, v2p[i])
-            d1m = system.drift(t + dt/num_ops, v2m[i])
+            d1p = system.drift(t_n, self._v2p[i])
+            d1m = system.drift(t_n, self._v2m[i])
+            d2p = d2p_all[i]
+            d2m = d2m_all[i]
+            d2pp = system.diffusion(t_obj, self._p2p[i][i])
+            d2mm = system.diffusion(t_obj, self._p2m[i][i])
 
-            d2p = system.diffusion(t, v2p[i])
-            d2m = system.diffusion(t, v2m[i])
-            d2pp = system.diffusion(t, p2p[i][i])
-            d2mm = system.diffusion(t, p2m[i][i])
-
-            out = _data.add(out, d1p, (0.25 + ddz) * dt)
-            out = _data.add(out, d1m, (0.25 - ddz) * dt)
-
-            out = _data.add(out, dd2[i], dw[i] - dz[i])
-            out = _data.add(out, d2[i], dz[i] - dw[i])
-
-            out = _data.add(out, d2pp[i], ddd)
-            out = _data.add(out, d2mm[i], -ddd)
+            out = _data.iadd(out, d1p, (0.25 + ddz) * dt)
+            out = _data.iadd(out, d1m, (0.25 - ddz) * dt)
+            out = _data.iadd(out, dd2[i], dw[i] - dz[i])
+            out = _data.iadd(out, d2[i], dz[i] - dw[i])
+            out = _data.iadd(out, d2pp[i], ddd)
+            out = _data.iadd(out, d2mm[i], -ddd)
             dwp[i] += -ddd
             dwm[i] += ddd
 
@@ -211,7 +274,7 @@ cdef class Explicit15(Euler):
                 ddw = 0.5 * (dw[j] - dz[j])  # O(1.5)
                 dwp[j] += ddw
                 dwm[j] += ddw
-                out = _data.add(out, d2[j], -2*ddw)
+                out = _data.iadd(out, d2[j], -2*ddw)
 
                 if j > i:
                     ddw = 0.5 * (dw[i] * dw[j]) / sqrt_dt  # O(1.0)
@@ -219,33 +282,32 @@ cdef class Explicit15(Euler):
                     dwm[j] += -ddw
 
                     ddw = 0.25 * (dw[j] * dw[j] - dt) * dw[i] / dt  # O(1.5)
-                    d2pp = system.diffusion(t, p2p[j][i])
-                    d2mm = system.diffusion(t, p2m[j][i])
-                    out = _data.add(out, d2pp[j], ddw)
-                    out = _data.add(out, d2mm[j], -ddw)
+                    d2pp = system.diffusion(t_obj, self._p2p[j][i])
+                    d2mm = system.diffusion(t_obj, self._p2m[j][i])
+                    out = _data.iadd(out, d2pp[j], ddw)
+                    out = _data.iadd(out, d2mm[j], -ddw)
                     dwp[j] += -ddw
                     dwm[j] += ddw
 
                     for k in range(j+1, num_ops):
                         ddw = 0.5 * dw[i] * dw[j] * dw[k] / dt  # O(1.5)
-                        out = _data.add(out, d2pp[k], ddw)
-                        out = _data.add(out, d2mm[k], -ddw)
+                        out = _data.iadd(out, d2pp[k], ddw)
+                        out = _data.iadd(out, d2mm[k], -ddw)
                         dwp[k] += -ddw
                         dwm[k] += ddw
 
                 if j < i:
                     ddw = 0.25 * (dw[j] * dw[j] - dt) * dw[i] / dt  # O(1.5)
-                    d2pp = system.diffusion(t, p2p[j][i])
-                    d2mm = system.diffusion(t, p2m[j][i])
-
-                    out = _data.add(out, d2pp[j], ddw)
-                    out = _data.add(out, d2mm[j], -ddw)
+                    d2pp = system.diffusion(t_obj, self._p2p[j][i])
+                    d2mm = system.diffusion(t_obj, self._p2m[j][i])
+                    out = _data.iadd(out, d2pp[j], ddw)
+                    out = _data.iadd(out, d2mm[j], -ddw)
                     dwp[j] += -ddw
                     dwm[j] += ddw
 
             for j in range(num_ops):
-                out = _data.add(out, d2p[j], dwp[j])
-                out = _data.add(out, d2m[j], dwm[j])
+                out = _data.iadd(out, d2p[j], dwp[j])
+                out = _data.iadd(out, d2m[j], dwm[j])
 
         return out
 
@@ -253,6 +315,7 @@ cdef class Explicit15(Euler):
 cdef class Milstein:
     cdef TaylorStochasticSystem system
     cdef bint measurement_noise
+    cdef double[::1] _dz
 
     def __init__(self, TaylorStochasticSystem system, measurement_noise=False):
         self.system = system
@@ -261,10 +324,11 @@ cdef class Milstein:
     @cython.wraparound(False)
     def run(self, double t, Data state, double dt, double[:, :, ::1] dW, int ntraj):
         cdef int i
-        if type(state) != _data.Dense:
-            state = _data.to(_data.Dense, state)
+        if type(state) is Dense:
+            state = state.copy()
+        else:
+            state = _data.to(Dense, state)
         cdef Dense out = _data.zeros_like(state)
-        state = state.copy()
 
         for i in range(ntraj):
             self.step(t + i * dt, state, dt, dW[i, :, :], out)
@@ -288,12 +352,10 @@ cdef class Milstein:
 
         system.set_state(t, state)
 
-        imul_dense(out, 0.)
-        iadd_dense(out, state, 1)
+        _assign(out, state)
         iadd_dense(out, system.a(), dt)
 
         if self.measurement_noise:
-            expect = system._shift(t, state)
             for i in range(system.num_diffusion):
                 dW[0, i] -= system._shift_i(i).real * dt
 
@@ -328,11 +390,12 @@ cdef class PredCorr:
     @cython.wraparound(False)
     def run(self, double t, Data state, double dt, double[:, :, ::1] dW, int ntraj):
         cdef int i
-        if type(state) != _data.Dense:
-            state = _data.to(_data.Dense, state)
+        if type(state) is Dense:
+            state = state.copy()
+        else:
+            state = _data.to(Dense, state)
         cdef Dense out = _data.zeros_like(state)
         self.euler = _data.zeros_like(state)
-        state = state.copy()
 
         for i in range(ntraj):
             self.step(t + i * dt, state, dt, dW[i, :, :], out)
@@ -355,16 +418,13 @@ cdef class PredCorr:
         system.set_state(t, state)
 
         if self.measurement_noise:
-            expect = system._shift(t, state)
             for i in range(system.num_diffusion):
                 dW[0, i] -= system._shift_i(i).real * dt
 
-        imul_dense(out, 0.)
-        iadd_dense(out, state, 1)
+        _assign(out, state)
         iadd_dense(out, system.a(), dt * (1-alpha))
 
-        imul_dense(euler, 0.)
-        iadd_dense(euler, state, 1)
+        _assign(euler, state)
         iadd_dense(euler, system.a(), dt)
 
         for i in range(num_ops):
@@ -388,6 +448,7 @@ cdef class Taylor15(Milstein):
     def __init__(self, TaylorStochasticSystem system):
         self.system = system
         self.measurement_noise = False
+        self._dz = np.empty(max(system.num_diffusion, 1))
 
     @cython.boundscheck(False)
     @cython.wraparound(False)
@@ -404,10 +465,11 @@ cdef class Taylor15(Milstein):
 
         num_ops = system.num_diffusion
         dw = dW[0, :]
-        dz = 0.5 * (dW[0, :] + dW[1, :] / np.sqrt(3)) * dt
+        dz = self._dz
+        for i in range(num_ops):
+            dz[i] = 0.5 * (dW[0, i] + dW[1, i] * INV_SQRT3) * dt
 
-        imul_dense(out, 0.)
-        iadd_dense(out, state, 1)
+        _assign(out, state)
         iadd_dense(out, system.a(), dt)
         iadd_dense(out, system.L0a(), 0.5 * dt * dt)
 
@@ -432,6 +494,7 @@ cdef class Taylor15(Milstein):
 cdef class Milstein_imp:
     cdef TaylorStochasticSystem system
     cdef bint use_inv
+    cdef double[::1] _dz
     cdef QobjEvo implicit
     cdef Data inv
     cdef double prev_dt
@@ -440,6 +503,7 @@ cdef class Milstein_imp:
     def __init__(self, TaylorStochasticSystem system, solve_method=None, solve_options={}):
         self.system = system
         self.prev_dt = 0
+        self._dz = np.empty(max(system.num_diffusion, 1))
         if solve_method == "inv":
             if not self.system.L.isconstant:
                 raise TypeError("The 'inv' integration method requires that the system Hamiltonian or Liouvillian be constant.")
@@ -480,8 +544,7 @@ cdef class Milstein_imp:
 
         system.set_state(t, state)
 
-        imul_dense(target, 0.)
-        iadd_dense(target, state, 1)
+        _assign(target, state)
         iadd_dense(target, system.a(), dt * 0.5)
 
         for i in range(num_ops):
@@ -519,10 +582,11 @@ cdef class Taylor15_imp(Milstein_imp):
 
         num_ops = system.num_diffusion
         dw = dW[0, :]
-        dz = 0.5 * (dW[0, :] + dW[1, :] / np.sqrt(3)) * dt
+        dz = self._dz
+        for i in range(num_ops):
+            dz[i] = 0.5 * (dW[0, i] + dW[1, i] * INV_SQRT3) * dt
 
-        imul_dense(target, 0.)
-        iadd_dense(target, state, 1)
+        _assign(target, state)
         iadd_dense(target, system.a(), dt * 0.5)
 
         for i in range(num_ops):

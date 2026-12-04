@@ -1,4 +1,3 @@
-#cython: language_level=3
 """
 Class to represent a stochastic differential equation system.
 """
@@ -263,28 +262,25 @@ cdef class StochasticClosedSystem(BaseStochasticSystem):
     cpdef Data drift(self, t, Data state):
         cdef int i
         cdef QobjEvo c_op
-        cdef Data temp, out
-
-        out = self.L.matmul_data(t, state)
+        cdef list e = self._shift(t, state)
+        cdef Data out = _data.mul(state, -0.125 * sum([x * x for x in e]))
+        out = self.L.matmul_data(t, state, out)
         for i in range(self.num_diffusion):
-            c_op = self.cpcd_ops[i]
-            e = c_op.expect_data(t, state)
             c_op = self.c_ops[i]
-            temp = c_op.matmul_data(t, state)
-            out = _data.add(out, state,  -0.125 * e * e)
-            out = _data.add(out, temp, 0.5 * e)
+            out = c_op.matmul_data(t, state, out, 0.5 * e[i])
         return out
 
     cpdef list diffusion(self, t, Data state):
         cdef int i
         cdef QobjEvo c_op
+        cdef Data vec
+        cdef list e = self._shift(t, state)
         cdef list out = []
         for i in range(self.num_diffusion):
+            # c_i @ state - e_i / 2 * state
             c_op = self.c_ops[i]
-            _out = c_op.matmul_data(t, state)
-            c_op = self.cpcd_ops[i]
-            expect = c_op.expect_data(t, state)
-            out.append(_data.add(_out, state, -0.5 * expect))
+            vec = _data.mul(state, -0.5 * e[i])
+            out.append(c_op.matmul_data(t, state, vec))
         return out
 
     cpdef list _shift(self, t, Data state):
@@ -359,28 +355,25 @@ cdef class StochasticOpenSystem(TaylorStochasticSystem):
     cpdef list diffusion(self, t, Data state):
         cdef int i
         cdef QobjEvo c_op
-        cdef complex expect
+        cdef Data vec
+        cdef list e = self._shift(t, state)
         cdef list out = []
         for i in range(self.num_diffusion):
+            # c_i @ state - e_i * state
             c_op = self.c_ops[i]
-            vec = c_op.matmul_data(t, state)
-            expect = _data.trace_oper_ket(vec)
-            out.append(_data.add(vec, state, -expect))
+            vec = _data.mul(state, -e[i])
+            out.append(c_op.matmul_data(t, state, vec))
         return out
 
     cpdef list _shift(self, t, Data state):
-        cdef int i
-        cdef QobjEvo c_op
-        cdef list expect = []
-        for i in range(self.num_diffusion):
-            c_op = self.c_ops[i]
-            vec = c_op.matmul_data(t, state)
-            expect.append(_data.trace_oper_ket(vec))
-        return expect
+        return [(<QobjEvo> op).expect_data(t, state) for op in self.c_ops]
 
     cpdef void set_state(self, double t, Data state_raw) except *:
-        cdef n, l
-        cdef Dense state = _data.to(Dense, state_raw)
+        cdef int n, l
+        cdef Dense state = (
+            <Dense> state_raw if type(state_raw) is Dense
+            else _data.to(Dense, state_raw)
+        )
         self.t = t
         if not state.fortran:
             state = state.reorder(fortran=1)
