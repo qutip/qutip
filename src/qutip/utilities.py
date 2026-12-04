@@ -44,7 +44,6 @@ def n_thermal(w, w_th):
         Return the number of average photons in thermal equilibrium for a
         an oscillator with the given frequency and temperature.
 
-
     """
 
     w = np.array(w, dtype=float)
@@ -54,8 +53,9 @@ def n_thermal(w, w_th):
         result[w < 0] = -1
         return result.item() if w.ndim == 0 else result
 
-    non_zero = w != 0
-    result[non_zero] = 1 / (np.exp(w[non_zero] / w_th) - 1)
+    n_inv = np.expm1(w / w_th)
+    non_zero = n_inv != 0
+    result[non_zero] = 1 / n_inv[non_zero]
 
     return result.item() if w.ndim == 0 else result
 
