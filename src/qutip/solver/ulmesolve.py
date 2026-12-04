@@ -602,7 +602,7 @@ class ULOP():
         options = options or {}
         self.H = H
         self.X = X
-        self.dtype = X.dtype
+        self.dtype = None
         self.size = H.shape[0]
         self._with_lamb = use_lamb_shift
         self._ncols = 6 if self._with_lamb else 4
@@ -710,3 +710,11 @@ class ULOP():
                 (Lp.adjoint() + Lm.adjoint()) @ (-Lp + Lm) + (Yp + Ym)
             ) * -0.5j
             self._lamb = (LL + LL.adjoint()) / 2
+
+        if self.dtype is None:
+            # If H is diagonal, the sparcity of X is kept
+            fill = _data.dense.nnz(self._L) / self.size**2
+            if fill >= 0.5:
+                self.dtype = _data.Dense
+            else:
+                self.dtype = self.X.dtype
