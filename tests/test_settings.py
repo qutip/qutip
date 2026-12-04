@@ -2,10 +2,8 @@ import importlib
 import multiprocessing
 import subprocess
 import sys
-from pathlib import Path
 
 import pytest
-from qutip.settings import Settings
 
 
 settings_module = importlib.import_module("qutip.settings")

@@ -13,7 +13,6 @@ import numpy as np
 import scipy
 import multiprocessing
 from multiprocessing.context import BaseContext
-import warnings
 
 
 __all__ = ['settings']
