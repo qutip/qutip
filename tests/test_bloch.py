@@ -59,6 +59,7 @@ class TestBloch:
             artist for artist in axes.collections
             if isinstance(artist, Line3DCollection)
         ]
+        # One wireframe per hemisphere
         assert len(wireframes) == 2
         for wireframe in wireframes:
             np.testing.assert_array_equal(wireframe.get_linewidths(), [4])
