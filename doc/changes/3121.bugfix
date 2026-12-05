@@ -1,0 +1,1 @@
+Fix ``bloch_redfield_tensor`` ``fock_basis=False`` ``c_ops`` transform, ``brcrossterm`` ``b_op`` constancy check, and ``replace_arguments`` ``eig_basis``/``dtype``/``spectra`` preservation in ``_brtensor.pyx``.

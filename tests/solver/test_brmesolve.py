@@ -391,3 +391,58 @@ def test_fermionic_environment(e1):
 
     resultME = qutip.mesolve(R, psi0, times, e_ops=[qutip.sigmaz()])
     np.testing.assert_allclose(resultBR_env.expect[0], resultME.expect[0])
+
+
+def test_brmesolve_fermionic_time_dependent():
+    d = qutip.destroy(2)
+    env = LorentzianEnvironment(T=0.5, mu=0.2, gamma=0.05, W=10.0)
+    H0 = 1.0 * d.dag() * d
+    H_td = [H0, [1e-8 * qutip.sigmax(), "cos(t)"]]
+    tlist = np.linspace(0.0, 50.0, 26)
+    psi0 = d.dag() * qutip.basis(2, 0)
+    num_op = d.dag() * d
+
+    res_const = brmesolve(H0, psi0, tlist, a_ops=[(d, env)], e_ops=[num_op])
+    res_td_h = brmesolve(H_td, psi0, tlist, a_ops=[(d, env)], e_ops=[num_op])
+    res_td_a = brmesolve(
+        H0, psi0, tlist, a_ops=[(qutip.QobjEvo([d, "1"]), env)],
+        e_ops=[num_op],
+    )
+
+    np.testing.assert_allclose(
+        res_td_h.expect[0], res_const.expect[0], atol=1e-5
+    )
+    np.testing.assert_allclose(
+        res_td_a.expect[0], res_const.expect[0], atol=1e-12
+    )
+
+
+def test_brsolver_run_args_with_environments():
+    from qutip.core.environment import BosonicEnvironment
+
+    tlist = np.linspace(0.0, 4.0, 11)
+    psi0 = qutip.basis(2, 1)
+    n_op = qutip.num(2)
+
+    env_b = BosonicEnvironment.from_power_spectrum(
+        lambda w: 0.1 * (w > 0), T=1.0
+    )
+    a_b = qutip.QobjEvo([qutip.sigmax(), "g"], args={"g": 1.0})
+    solver_b = qutip.BRSolver(0.5 * qutip.sigmaz(), a_ops=[(a_b, env_b)])
+    res_b = solver_b.run(psi0, tlist, e_ops=[n_op], args={"g": 2.0})
+    ref_b = brmesolve(
+        0.5 * qutip.sigmaz(), psi0, tlist,
+        a_ops=[(2.0 * qutip.sigmax(), env_b)], e_ops=[n_op],
+    )
+    np.testing.assert_allclose(res_b.expect[0], ref_b.expect[0], atol=1e-10)
+
+    env_f = LorentzianEnvironment(T=0.5, mu=0.2, gamma=0.05, W=10.0)
+    d = qutip.destroy(2)
+    a_f = qutip.QobjEvo([d, "g"], args={"g": 1.0})
+    solver_f = qutip.BRSolver(1.0 * d.dag() * d, a_ops=[(a_f, env_f)])
+    res_f = solver_f.run(psi0, tlist, e_ops=[n_op], args={"g": 2.0})
+    ref_f = brmesolve(
+        1.0 * d.dag() * d, psi0, tlist,
+        a_ops=[(2.0 * d, env_f)], e_ops=[n_op],
+    )
+    np.testing.assert_allclose(res_f.expect[0], ref_f.expect[0], atol=1e-10)
