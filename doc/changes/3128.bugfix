@@ -1,0 +1,1 @@
+Fixed a ``ZeroDivisionError`` in ``qutip.simdiag()`` when commuting Hermitian operators have a zero product (such as orthogonal projectors).
