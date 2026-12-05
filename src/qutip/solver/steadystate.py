@@ -200,8 +200,12 @@ def steadystate(A, c_ops=[], *, method='direct', solver=None, **kwargs):
         kwargs.pop("power_maxiter", 0)
         kwargs.pop("power_eps", 0)
         kwargs.pop("sparse", 0)
-        with CoreOptions(default_dtype_scope="creation"):
-            # We want to ensure the dtype we set are kept
+        if settings.core["default_dtype_scope"] != "creation":
+            with CoreOptions(default_dtype_scope="creation"):
+                # We want to ensure the dtype we set are kept
+                rho_ss = _steadystate_direct(A, kwargs.pop("weight", 0),
+                                             method=solver, **kwargs)
+        else:
             rho_ss = _steadystate_direct(A, kwargs.pop("weight", 0),
                                          method=solver, **kwargs)
 
@@ -209,8 +213,11 @@ def steadystate(A, c_ops=[], *, method='direct', solver=None, **kwargs):
         # Remove unused kwargs, so only used and pass-through ones are included
         kwargs.pop("weight", 0)
         kwargs.pop("sparse", 0)
-        with CoreOptions(default_dtype_scope="creation"):
-            # We want to ensure the dtype we set are kept
+        if settings.core["default_dtype_scope"] != "creation":
+            with CoreOptions(default_dtype_scope="creation"):
+                # We want to ensure the dtype we set are kept
+                rho_ss = _steadystate_power(A, method=solver, **kwargs)
+        else:
             rho_ss = _steadystate_power(A, method=solver, **kwargs)
 
     elif method == "propagator":

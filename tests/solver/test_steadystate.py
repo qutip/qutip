@@ -385,3 +385,13 @@ def test_np_convergence_prop():
             propagator_max_iter=1, propagator_T=0.1
         )
     assert "Did not converge" in str(err.value)
+
+
+@pytest.mark.parametrize("scope", ["creation", "full"])
+def test_steadystate_with_dtype_scope(scope):
+    H = qutip.sigmaz() + 0.3 * qutip.sigmax()
+    c_ops = [qutip.destroy(2)]
+    with qutip.CoreOptions(default_dtype_scope=scope):
+        rho_ss = qutip.steadystate(H, c_ops)
+        assert rho_ss.isherm
+        assert qutip.settings.core["default_dtype_scope"] == scope
