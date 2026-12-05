@@ -41,12 +41,12 @@ class QutipOptions:
 
     def __setitem__(self, key: str, value: Any) -> None:
         # Let the dict catch the KeyError
-        old_value = self.options[key]
+        if self.options[key] == value:
+            return
         self.options[key] = value
         if (
             key in self._properties
             and self is getattr(settings, self._settings_name)
-            and old_value != value
         ):
             self._properties[key](value)
 
@@ -85,37 +85,21 @@ class QutipOptions:
                 self._properties[key](self.options[key])
 
 
-_current_default_dtype = None
-_current_default_dtype_scope = "creation"
-
-
 def _set_default_dtype(new_dtype):
-    global _current_default_dtype
     import qutip
     # Catch non existing alias and unsuported types
     new_dtype = qutip.core.data.to.parse(new_dtype)
-    if _current_default_dtype is None:
-        _current_default_dtype = qutip.core.data.to.parse(
-            CoreOptions._options["default_dtype"]
-        )
-    if new_dtype == _current_default_dtype:
-        return
-    _current_default_dtype = new_dtype
     for dispatcher in qutip.core.data.to.dispatchers:
         dispatcher.rebuild_lookup()
 
 
 def _set_default_dtype_scope(new_range):
-    global _current_default_dtype_scope
     import qutip
     if new_range not in ["creation", "missing", "full"]:
         raise ValueError(
             "'default_dtype_scope' must be one of "
             "'creation', 'missing', 'full'"
         )
-    if new_range == _current_default_dtype_scope:
-        return
-    _current_default_dtype_scope = new_range
     for dispatcher in qutip.core.data.to.dispatchers:
         dispatcher.rebuild_lookup()
 
