@@ -32,18 +32,19 @@ cpdef Data _br_term_data(Data A, double[:, ::1] spectrum,
     """
     cdef object cutoff_arr
     cdef int nrows = A.shape[0], a, b, c, d
-    cdef Data S, I, AS, AST, out, C
+    cdef Data S, I, AT, ATS, ATST, out, C
     cdef type cls = type(A)
 
     S = _data.to(cls, _data.mul(_data.Dense(spectrum), 0.5))
     I = _data.identity[cls](nrows)
-    AS = _data.multiply(A, S)
-    AST = _data.multiply(A, _data.transpose(S))
+    AT = _data.transpose(A)
+    ATS = _data.multiply(AT, S)
+    ATST = _data.multiply(AT, _data.transpose(S))
 
-    out = _data.kron(AST, _data.transpose(A))
-    out = _data.add(out, _data.kron(A, _data.transpose(AS)))
-    out = _data.sub(out, _data.kron(I, _data.transpose(_data.matmul(AS, A))))
-    out = _data.sub(out, _data.kron(_data.matmul(A, AST), I))
+    out = _data.kron(ATST, A)
+    out = _data.add(out, _data.kron(AT, _data.transpose(ATS)))
+    out = _data.sub(out, _data.kron(I, _data.transpose(_data.matmul(ATS, AT))))
+    out = _data.sub(out, _data.kron(_data.matmul(AT, ATST), I))
 
     if cutoff == np.inf:
         return out
@@ -95,8 +96,8 @@ cpdef Dense _br_term_dense(Data A, double[:, ::1] spectrum,
         for b in range(nrows-1, -1, -1):
             if fabs(skew[a, b]) < cutoff:
                 for k in range(nrows):
-                    ac_term[a, b] += A_mat[a, k] * A_mat[k, b] * spectrum[a, k]
-                    bd_term[a, b] += A_mat[a, k] * A_mat[k, b] * spectrum[b, k]
+                    ac_term[a, b] += A_mat[k, a] * A_mat[b, k] * spectrum[a, k]
+                    bd_term[a, b] += A_mat[k, a] * A_mat[b, k] * spectrum[b, k]
 
     # TODO: we could use openmp to speed up.
     for a in range(nrows):
@@ -104,7 +105,7 @@ cpdef Dense _br_term_dense(Data A, double[:, ::1] spectrum,
             for c in range(nrows):
                 for d in range(nrows):
                     if fabs(skew[a, b] - skew[c, d]) < cutoff:
-                        elem = A_mat[a, c] * A_mat[d, b] * 0.5
+                        elem = A_mat[c, a] * A_mat[b, d] * 0.5
                         elem *= (spectrum[c, a] + spectrum[d, b])
                         if a == c:
                             elem = elem - 0.5 * ac_term[d, b]
@@ -144,8 +145,8 @@ cpdef CSR _br_term_sparse(Data A, double[:, :] spectrum,
         for b in range(nrows-1, -1, -1):
             if fabs(skew[a, b]) < cutoff:
                 for k in range(nrows):
-                    ac_term[a, b] += A_mat[a, k] * A_mat[k, b] * spectrum[a, k]
-                    bd_term[a, b] += A_mat[a, k] * A_mat[k, b] * spectrum[b, k]
+                    ac_term[a, b] += A_mat[k, a] * A_mat[b, k] * spectrum[a, k]
+                    bd_term[a, b] += A_mat[k, a] * A_mat[b, k] * spectrum[b, k]
             elif skew[a, b] > cutoff:
                 break
 
@@ -163,7 +164,7 @@ cpdef CSR _br_term_sparse(Data A, double[:, :] spectrum,
                     if -dskew > cutoff:
                         d_min = d
                     elif fabs(dskew) < cutoff:
-                        elem = (A_mat[a, c] * A_mat[d, b]) * 0.5
+                        elem = (A_mat[c, a] * A_mat[b, d]) * 0.5
                         elem *= (spectrum[c, a] + spectrum[d, b])
                         if a == c:
                             elem -= 0.5 * ac_term[d, b]
@@ -358,16 +359,18 @@ cpdef Data _br_cterm_data(Data A, Data B, double[:, ::1] spectrum,
     """
     cdef object cutoff_arr
     cdef int nrows = A.shape[0], a, b, c, d
-    cdef Data S, I, P1, P2, P3, P4
+    cdef Data S, I, AT, BT, P1, P2, P3, P4
     cdef type cls = type(A)
 
     S = _data.to(cls, _data.mul(_data.Dense(spectrum), 0.5))
     I = _data.identity[cls](nrows)
+    AT = _data.transpose(A)
+    BT = _data.transpose(B)
 
-    P1 = _data.kron(_data.multiply(B, _data.transpose(S)), _data.transpose(A))
-    P2 = _data.kron(B, _data.transpose(_data.multiply(A, S)))
-    P3 = _data.kron(I, _data.transpose(_data.matmul(_data.multiply(A, S), B)))
-    P4 = _data.kron(_data.matmul(A, _data.multiply(B, _data.transpose(S))), I)
+    P1 = _data.kron(_data.multiply(BT, _data.transpose(S)), A)
+    P2 = _data.kron(BT, _data.transpose(_data.multiply(AT, S)))
+    P3 = _data.kron(I, _data.transpose(_data.matmul(_data.multiply(AT, S), BT)))
+    P4 = _data.kron(_data.matmul(AT, _data.multiply(BT, _data.transpose(S))), I)
 
     out = _data.add(_data.sub(P1, P3), _data.sub(P2, P4))
 
@@ -425,8 +428,8 @@ cpdef Dense _br_cterm_dense(Data A, Data B, double[:, ::1] spectrum,
         for b in range(nrows-1, -1, -1):
             if fabs(skew[a, b]) < cutoff:
                 for k in range(nrows):
-                    ac_term[a, b] += A_mat[a, k] * B_mat[k, b] * spectrum[a, k]
-                    bd_term[a, b] += A_mat[a, k] * B_mat[k, b] * spectrum[b, k]
+                    ac_term[a, b] += A_mat[k, a] * B_mat[b, k] * spectrum[a, k]
+                    bd_term[a, b] += A_mat[k, a] * B_mat[b, k] * spectrum[b, k]
 
     # TODO: we could use openmp to speed up.
     for a in range(nrows):
@@ -434,8 +437,8 @@ cpdef Dense _br_cterm_dense(Data A, Data B, double[:, ::1] spectrum,
             for c in range(nrows):
                 for d in range(nrows):
                     if fabs(skew[a, b] - skew[c, d]) < cutoff:
-                        elem = B_mat[a, c] * A_mat[d, b] * spectrum[d, b]
-                        elem += B_mat[a, c] * A_mat[d, b] * spectrum[c, a]
+                        elem = B_mat[c, a] * A_mat[b, d] * spectrum[d, b]
+                        elem += B_mat[c, a] * A_mat[b, d] * spectrum[c, a]
                         if a == c:
                             elem = elem - ac_term[d, b]
                         if b == d:
@@ -479,8 +482,8 @@ cpdef CSR _br_cterm_sparse(Data A, Data B, double[:, :] spectrum,
         for b in range(nrows-1, -1, -1):
             if fabs(skew[a, b]) < cutoff:
                 for k in range(nrows):
-                    ac_term[a, b] += A_mat[a, k] * B_mat[k, b] * spectrum[a, k]
-                    bd_term[a, b] += A_mat[a, k] * B_mat[k, b] * spectrum[b, k]
+                    ac_term[a, b] += A_mat[k, a] * B_mat[b, k] * spectrum[a, k]
+                    bd_term[a, b] += A_mat[k, a] * B_mat[b, k] * spectrum[b, k]
             elif skew[a, b] > cutoff:
                 break
 
@@ -498,7 +501,7 @@ cpdef CSR _br_cterm_sparse(Data A, Data B, double[:, :] spectrum,
                     if -dskew > cutoff:
                         d_min = d
                     elif fabs(dskew) < cutoff:
-                        elem = (B_mat[a, c] * A_mat[d, b]) * 0.5
+                        elem = (B_mat[c, a] * A_mat[b, d]) * 0.5
                         elem *= (spectrum[c, a] + spectrum[d, b])
                         if a == c:
                             elem -= 0.5 * ac_term[d, b]
