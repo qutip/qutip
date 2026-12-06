@@ -1,0 +1,1 @@
+Fix `wigner(method='fft')` returning a `NotImplementedError` instance instead of raising it when `offset` is non-zero.
