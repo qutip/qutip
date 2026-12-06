@@ -1,0 +1,1 @@
+Skip redundant CoreOptions property callbacks on unchanged values and avoid unnecessary CoreOptions context overhead in steadystate().
