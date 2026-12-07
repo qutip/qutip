@@ -44,6 +44,26 @@ class RefBloch(Bloch):
 
 
 class TestBloch:
+    def test_frame_width(self):
+        pytest.importorskip("matplotlib")
+        from matplotlib.figure import Figure
+        from mpl_toolkits.mplot3d.art3d import Line3DCollection
+
+        fig = Figure()
+        axes = fig.add_subplot(projection="3d")
+        bloch = Bloch(fig=fig, axes=axes)
+        bloch.frame_width = 4
+        bloch.render()
+
+        wireframes = [
+            artist for artist in axes.collections
+            if isinstance(artist, Line3DCollection)
+        ]
+        # One wireframe per hemisphere
+        assert len(wireframes) == 2
+        for wireframe in wireframes:
+            np.testing.assert_array_equal(wireframe.get_linewidths(), [4])
+
     def plot_arc_test(self, fig, *args, **kw):
         b = Bloch(fig=fig)
         b.add_arc(*args, **kw)
