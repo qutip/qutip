@@ -21,6 +21,16 @@ _oper_ket = qutip.operator_to_vector(
 )
 _oper_bra = _oper_ket.dag()
 _ket_12q = qutip.rand_ket([2] * 12, seed=1)
+_qubit_super = qutip.rand_super([2], seed=1)
+_qutrit_super = qutip.rand_super([3], seed=2)
+_super_a = qutip.rand_super([2, 3], seed=3)
+_super_b = qutip.rand_super([2, 3], seed=4)
+_dm_ket = qutip.operator_to_vector(qutip.rand_dm([2, 3], seed=5))
+_qutrit_to_qubit = qutip.Qobj([[1, 2, 3], [4, 5, 6]])
+_rectangular_super = qutip.sprepost(_qutrit_to_qubit, _qutrit_to_qubit.dag())
+_nested_super = qutip.Qobj(
+    qutip.rand_unitary(16, seed=6).full(), dims=[_qubit_super.dims] * 2,
+)
 
 
 @pytest.mark.parametrize(["subscripts", "operands", "expected", "out_dims"], [
@@ -150,3 +160,93 @@ def test_einsum_rejects_implicit_transpose(subscripts, operands):
 def test_einsum_rejects_bad_input(subscripts, operands, out_dims):
     with pytest.raises(ValueError):
         einsum(subscripts, *operands, out_dims=out_dims)
+
+
+@pytest.mark.parametrize(["subscripts", "operands", "expected"], [
+    pytest.param(
+        "abcdefgh,efghijkl->abcdijkl", [_super_a, _super_b],
+        _super_a @ _super_b,
+        id="super_super",
+    ),
+    pytest.param(
+        "abcdefgh,efghz->abcdz", [_super_a, _dm_ket],
+        _super_a @ _dm_ket,
+        id="super_operator_ket",
+    ),
+    pytest.param(
+        "zabcd,abcdefgh->zefgh", [_dm_ket.dag(), _super_b],
+        _dm_ket.dag() @ _super_b,
+        id="operator_bra_super",
+    ),
+    pytest.param(
+        "abcdz,zefgh->abcdefgh", [_dm_ket, _dm_ket.dag()],
+        _dm_ket @ _dm_ket.dag(),
+        id="operator_ket_operator_bra",
+    ),
+    pytest.param(
+        "abcdefgh,efghijkl,ijklmnop->abcdmnop",
+        [_super_a, _super_b, _super_a],
+        _super_a @ _super_b @ _super_a,
+        id="three_supers",
+    ),
+    pytest.param(
+        "abcd,cdef->abef", [_rectangular_super, _rectangular_super.dag()],
+        _rectangular_super @ _rectangular_super.dag(),
+        id="rectangular_super",
+    ),
+    pytest.param(
+        "abcdefgh,efghijkl->abcdijkl",
+        [qutip.to_choi(_super_a), qutip.to_choi(_super_b)],
+        qutip.to_choi(_super_a) @ qutip.to_choi(_super_b),
+        id="choi",
+    ),
+    pytest.param(
+        "abcdefgh,efghijkl->abcdijkl", [qutip.to_choi(_super_a), _super_b],
+        qutip.to_choi(_super_a) @ _super_b,
+        id="choi_rows_super_columns",
+    ),
+    pytest.param(
+        "abcdefgh,efghijkl->abcdijkl", [_nested_super, _nested_super],
+        _nested_super @ _nested_super,
+        id="super_of_super",
+    ),
+    pytest.param(
+        "abcd,efgh->abefcdgh", [_qubit_super, _qutrit_super],
+        qutip.tensor(_qubit_super, _qutrit_super),
+        id="tensor",
+    ),
+    pytest.param(
+        "abcd,efgh->aebfcgdh", [_qubit_super, _qutrit_super],
+        qutip.super_tensor(_qubit_super, _qutrit_super),
+        id="super_tensor",
+    ),
+    pytest.param(
+        "abcdefgh,efghijkl->abcdijkl",
+        [qutip.tensor(_qubit_super, _qutrit_super)] * 2,
+        qutip.tensor(
+            _qubit_super @ _qubit_super, _qutrit_super @ _qutrit_super,
+        ),
+        id="tensor_of_supers",
+    ),
+    pytest.param(
+        "abcd,ecfdz->eafbz", [_qutrit_super, _dm_ket],
+        qutip.super_tensor(qutip.to_super(qutip.qeye(2)), _qutrit_super)
+        @ _dm_ket,
+        id="super_on_one_subsystem_of_operator_ket",
+    ),
+    pytest.param(
+        "abcd,ecfdghij->eafbghij", [_qutrit_super, _super_a],
+        qutip.super_tensor(qutip.to_super(qutip.qeye(2)), _qutrit_super)
+        @ _super_a,
+        id="super_on_one_subsystem_of_super",
+    ),
+    pytest.param(
+        "abcdefgh,efghijkl->badcijkl", [_super_a, _super_b],
+        qutip.to_super(qutip.swap(2, 3)) @ _super_a @ _super_b,
+        id="swapped_subsystems",
+    ),
+])
+def test_einsum_superoperators(subscripts, operands, expected):
+    res = einsum(subscripts, *operands)
+    assert res == expected
+    assert res.superrep == expected.superrep  # Qobj equality does not compare superrep
