@@ -1,0 +1,1 @@
+Skip redundant property callbacks in `QutipOptions.__setitem__` when setting an unchanged value.
