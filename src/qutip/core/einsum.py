@@ -3,12 +3,13 @@ Einstein summation convention for Qobj.
 """
 
 from collections import Counter
+from collections.abc import Callable
 from functools import lru_cache, partial
 
-from qutip.core.data import einsum as _data_einsum, extract
+from qutip.core.data import Data, einsum as _data_einsum, extract
 from qutip.typing import DimensionLike
 from .dimensions import (
-    Compound, Dimensions, SuperSpace,
+    Compound, Dimensions, Space, SuperSpace,
     dims_to_tensor_perm, dims_to_tensor_shape,
 )
 from .qobj import Qobj
@@ -16,8 +17,10 @@ from .qobj import Qobj
 
 __all__ = ["einsum"]
 
+type _NestedDimStructure = tuple[tuple[str, int], ...]
 
-def _to_data_axes(labels, dims):
+
+def _to_data_axes(labels: str, dims: Dimensions) -> str:
     """Reorder labels from the order of dims to the data axes."""
 
     # The two orders differ only for superoperators and operator-kets:
@@ -31,7 +34,7 @@ def _to_data_axes(labels, dims):
     return "".join(label for _, label in sorted(zip(axes, labels)))
 
 
-def _index_nested_dim_structure(space):
+def _index_nested_dim_structure(space: Space) -> list[_NestedDimStructure]:
     """
     Return the nested dims structure of each flat index of a Space.
     """
@@ -53,7 +56,11 @@ def _index_nested_dim_structure(space):
     return [()] * len(space.flat())
 
 
-def _infer_out_dims(inputs, output, op_dims):
+def _infer_out_dims(
+    inputs: list[str],
+    output: str,
+    op_dims: tuple[Dimensions, ...],
+) -> Dimensions | None:
     """
     Return the dims of the output, or None for a scalar.
 
@@ -111,7 +118,12 @@ def _infer_out_dims(inputs, output, op_dims):
 
 
 @lru_cache(maxsize=1024)
-def _contraction(subscripts, op_dims, out_dims):
+def _contraction(
+    subscripts: str,
+    op_dims: tuple[Dimensions, ...],
+    out_dims: Dimensions | None,
+) -> tuple[Callable[..., Data], Dimensions | None]:
+
     """
     Return the data layer function that computes the einsum, and the dims
     of its output (None for a scalar).
