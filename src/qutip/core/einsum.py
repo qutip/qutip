@@ -5,6 +5,7 @@ Einstein summation convention for Qobj.
 from collections import Counter
 from collections.abc import Callable
 from functools import lru_cache, partial
+from itertools import batched, groupby
 
 from qutip.core.data import Data, einsum as _data_einsum, extract
 from qutip.typing import DimensionLike
@@ -54,6 +55,52 @@ def _index_nested_dim_structure(space: Space) -> list[_NestedDimStructure]:
         ]
 
     return [()] * len(space.flat())
+
+
+def _infer_out_dim_structure(
+    indices: list[tuple[int, _NestedDimStructure]],
+) -> Space:
+    """
+    Return the Space with the given (size, structure) flat indices.
+    Raise NotImplementedError if no Space has them.
+
+    For example, sizes 2, 3, 2, 3 on the row, row, column, column indices
+    of a superoperator give the Space [[2, 3], [2, 3]].
+    """
+    sizes, structures = zip(*indices)
+
+    is_plain = [not structure for structure in structures]
+    if all(is_plain):
+        return Space(list(sizes))
+    if any(is_plain):
+        raise NotImplementedError("Plain and superoperator indices are mixed.")
+
+    outer_levels = [structure[0] for structure in structures]
+    superreps, is_column = zip(*outer_levels)
+
+    same_superrep = len(set(superreps)) == 1
+    rows_first = not is_column[0]
+    columns_last = is_column[-1]
+    if not (same_superrep and rows_first and columns_last):
+        raise NotImplementedError(
+            "Superoperator indices need one superrep, rows first and columns last."
+        )
+
+    oper_spaces = []
+    for _, run in groupby(indices, key=lambda index: index[1][0]):
+        inner_indices = [(size, structure[1:]) for size, structure in run]
+        oper_spaces.append(_infer_out_dim_structure(inner_indices))
+
+    super_spaces = [
+        SuperSpace(Dimensions(col_space, row_space), rep=superreps[0])
+        for row_space, col_space in batched(oper_spaces, 2)
+    ]
+
+    # With auto_tidyup_dims, a superoperator space of size 1 becomes a
+    # scalar space, with one index instead of a row and a column.
+    if not all(space.issuper for space in super_spaces):
+        raise NotImplementedError("A superoperator space has size 1.")
+    return Compound(*super_spaces)
 
 
 def _infer_out_dims(
