@@ -1,1 +1,1 @@
-Skip redundant CoreOptions property callbacks on unchanged values and avoid unnecessary CoreOptions context overhead in steadystate().
+Skip redundant property callbacks in `QutipOptions.__setitem__` when setting an unchanged value.
