@@ -1,0 +1,1 @@
+Fix the loss of precision in ``n_thermal`` when ``w`` is much smaller than ``w_th``, and stop it raising an overflow warning at low temperature.
