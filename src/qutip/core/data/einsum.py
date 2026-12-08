@@ -11,6 +11,8 @@ from .dispatch import Dispatcher as _Dispatcher
 
 __all__ = ['einsum', 'einsum_dense']
 
+_TENSORDOT_THRESH_HOLD =2**12
+
 # One tensordot call (first tensor, second tensor, axes to contract)
 _Step = tuple[int, int, tuple[list[int], list[int]]]
 
@@ -36,11 +38,11 @@ def _contraction(
     terms = inputs.split(",")
     size = dict(zip(chain(*terms), chain(*tensor_shapes)))
 
-    # In my benchmarks, np.einsum was faster for < 12 qubits
-    # But np.tensordot faster for >= 12 qubits
+    # In benchmarks np.einsum was faster for < 12 labels (qubits)
+    # While np.tensordot faster for >= 12 distinct labels (qubits)
     # This overhead in np.tensordot was due to internal Python calls in np.tensordot
 
-    if _is_pairwise(terms, output) and prod(size.values()) >= 2**12:
+    if _is_pairwise(terms, output) and prod(size.values()) >= _TENSORDOT_THRESH_HOLD:
         shapes = [np.broadcast_to(0, shape) for shape in tensor_shapes]
         path = np.einsum_path(subscripts, *shapes, optimize="greedy")[0][1:]
 
