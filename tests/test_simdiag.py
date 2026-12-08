@@ -124,6 +124,10 @@ def test_simdiag_errors(ops, error):
 @pytest.mark.parametrize('ops', [
     pytest.param([qutip.basis(2, 0).proj(), qutip.basis(2, 1).proj()],
                  id="orthogonal projectors"),
+    pytest.param([
+        qutip.hadamard_transform() * qutip.basis(2, 0).proj() * qutip.hadamard_transform(),
+        qutip.hadamard_transform() * qutip.basis(2, 1).proj() * qutip.hadamard_transform(),
+    ], id="rotated orthogonal projectors"),
     pytest.param([qutip.qzero(2), qutip.sigmaz()], id="zero operator"),
 ])
 def test_simdiag_zero_product(ops):

@@ -97,9 +97,8 @@ def simdiag(
         for kk in range(jj):
             B = ops[kk]
             comm_norm = (A * B - B * A).norm()
-            prod_norm = (A * B).norm()
-            scale = prod_norm if prod_norm > 0 else A.norm() * B.norm()
-            if scale > 0 and comm_norm / scale > tol:
+            scale = A.norm() * B.norm()
+            if comm_norm > tol * scale:
                 raise TypeError('Matrices must commute.')
 
     if use_dense_solver:
