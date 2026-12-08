@@ -484,11 +484,10 @@ def mpi_pmap(task, values, task_args=None, task_kwargs=None,
         multiprocessing.resource_tracker._resource_tracker, "_fd", None
     ) is not None
     loky_rt = sys.modules.get("loky.backend.resource_tracker")
-    loky_active = (
-        loky_rt is not None
-        and hasattr(loky_rt, "_resource_tracker", False)
-        and hasattr(loky_rt._resource_tracker, "_fd", False)
-    )
+    loky_tracker = getattr(loky_rt, "_resource_tracker", None)
+    # The tracker object always has a ``_fd`` attribute: it is ``None`` until
+    # the tracker process is started.
+    loky_active = getattr(loky_tracker, "_fd", None) is not None
 
     if mp_active or loky_active:
         raise RuntimeError(

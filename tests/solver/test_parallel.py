@@ -1,7 +1,9 @@
 import importlib
 import multiprocessing
+import sys
 import time
 import threading
+import types
 from pathlib import Path
 
 import numpy as np
@@ -214,3 +216,34 @@ def test_map_early_end(map):
     map(_func1, range(100), reduce_func=reduce_func, **kwargs)
 
     assert len(results) < 100
+
+
+def _fake_loky_tracker_module(fd):
+    tracker = types.SimpleNamespace(_fd=fd)
+    return types.SimpleNamespace(_resource_tracker=tracker)
+
+
+@pytest.mark.mpi
+def test_mpi_pmap_loky_imported_but_not_running(monkeypatch):
+    # Having loky's resource tracker module loaded is not enough to block
+    # mpi_pmap: only a running tracker process (``_fd`` set) can deadlock MPI.
+    pytest.importorskip("mpi4py")
+    monkeypatch.setitem(
+        sys.modules, "loky.backend.resource_tracker",
+        _fake_loky_tracker_module(fd=None),
+    )
+    map_kw = {'num_cpus': 1, **_MPI_MAP_KW}
+    result = mpi_pmap(_func1, range(3), map_kw=map_kw)
+    assert result == [_func1(x) for x in range(3)]
+
+
+@pytest.mark.mpi
+def test_mpi_pmap_refuses_running_loky_tracker(monkeypatch):
+    pytest.importorskip("mpi4py")
+    monkeypatch.setitem(
+        sys.modules, "loky.backend.resource_tracker",
+        _fake_loky_tracker_module(fd=3),
+    )
+    map_kw = {'num_cpus': 1, **_MPI_MAP_KW}
+    with pytest.raises(RuntimeError, match="resource tracker"):
+        mpi_pmap(_func1, range(3), map_kw=map_kw)
