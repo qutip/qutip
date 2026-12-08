@@ -125,8 +125,8 @@ def test_simdiag_errors(ops, error):
     pytest.param([qutip.basis(2, 0).proj(), qutip.basis(2, 1).proj()],
                  id="orthogonal projectors"),
     pytest.param([
-        qutip.hadamard_transform() * qutip.basis(2, 0).proj() * qutip.hadamard_transform(),
-        qutip.hadamard_transform() * qutip.basis(2, 1).proj() * qutip.hadamard_transform(),
+        (qutip.basis(2, 0) + qutip.basis(2, 1)).unit().proj(),
+        (qutip.basis(2, 0) - qutip.basis(2, 1)).unit().proj(),
     ], id="rotated orthogonal projectors"),
     pytest.param([qutip.qzero(2), qutip.sigmaz()], id="zero operator"),
 ])
