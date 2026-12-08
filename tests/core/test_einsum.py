@@ -1,5 +1,7 @@
+import numpy as np
 import pytest
 import qutip
+from qutip.core.dimensions import from_tensor_rep, to_tensor_rep
 from qutip.core.einsum import einsum
 
 # Helpers for einsum test:
@@ -72,6 +74,15 @@ _nested_super = qutip.Qobj(
         _L1 @ _L2,
         _L1.dims,
         id="superoperator_multiplication",
+    ),
+    pytest.param(
+        "abcdefgh,efghijkl->abcdijkl",
+        [_super_a, _super_b],
+        from_tensor_rep(
+            to_tensor_rep(_super_a @ _super_b), [[2, 3, 2, 3]] * 2,
+        ),
+        [[2, 3, 2, 3]] * 2,
+        id="superoperator_multiplication_flat_out_dims",
     ),
     pytest.param(
         "yijkl,ijklz->",
@@ -250,3 +261,37 @@ def test_einsum_superoperators(subscripts, operands, expected):
     res = einsum(subscripts, *operands)
     assert res == expected
     assert res.superrep == expected.superrep  # Qobj equality does not compare superrep
+
+
+@pytest.mark.parametrize(["subscripts", "operands", "flat_dims"], [
+    pytest.param(
+        "ab,bcdez->acdez", [qutip.sigmax(), _dm_ket],
+        [[2, 3, 2, 3], [1]],
+        id="operator_on_operator_ket",
+    ),
+    pytest.param(
+        "abcdz,ze->abcde", [_dm_ket, qutip.basis(2, 0).dag()],
+        [[2, 3, 2, 3], [2]],
+        id="operator_ket_times_bra",
+    ),
+    pytest.param(
+        "abcdefgh,efghijkl->cdabijkl", [_super_a, _super_b],
+        [[2, 3, 2, 3], [2, 3, 2, 3]],
+        id="columns_before_rows",
+    ),
+    pytest.param(
+        "abcd,efgh->aebfcgdh", [qutip.to_choi(_qubit_super), _qutrit_super],
+        [[2, 3, 2, 3], [2, 3, 2, 3]],
+        id="choi_and_super_in_rows",
+    ),
+    pytest.param(
+        "abcdefgh,efghijkl->acbdikjl",
+        [qutip.rand_super([2, 1], seed=7)] * 2,
+        [[2, 2, 1, 1], [2, 2, 1, 1]],
+        id="super_of_size_1",
+    ),
+])
+def test_einsum_flat_output(subscripts, operands, flat_dims):
+    tensors = [to_tensor_rep(operand) for operand in operands]
+    expected = from_tensor_rep(np.einsum(subscripts, *tensors), flat_dims)
+    assert einsum(subscripts, *operands) == expected
