@@ -55,7 +55,11 @@ def n_thermal(w, w_th):
         return result.item() if w.ndim == 0 else result
 
     non_zero = w != 0
-    result[non_zero] = 1 / (np.exp(w[non_zero] / w_th) - 1)
+    # expm1 keeps full precision when |w| is much smaller than w_th. When w is
+    # much larger than w_th it overflows to inf, which gives the correct 0, so
+    # that overflow warning is not useful.
+    with np.errstate(over="ignore"):
+        result[non_zero] = 1 / np.expm1(w[non_zero] / w_th)
 
     return result.item() if w.ndim == 0 else result
 
