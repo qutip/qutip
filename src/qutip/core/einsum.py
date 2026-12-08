@@ -114,12 +114,16 @@ def _infer_out_dims(
     Raise ValueError if the subscripts would transpose an operand or the
     output. The user must ask for that with ``.trans()`` or ``.dag()``.
     """
-    size = {}
+    index = {}   # label -> (size, structure) where the label is first used
     is_row = {}  # label -> one bool per use: is it a row index there?
     for labels, dims in zip(inputs, op_dims):
         rows, cols = dims.flat()
+        structures = (
+            _index_nested_dim_structure(dims.to_)
+            + _index_nested_dim_structure(dims.from_)
+        )
         for i, (label, n) in enumerate(zip(labels, rows + cols)):
-            size[label] = n
+            index.setdefault(label, (n, structures[i]))
             is_row.setdefault(label, []).append(i < len(rows))
 
     contracted = {
@@ -160,8 +164,16 @@ def _infer_out_dims(
             "one column index, or no index at all for a scalar."
         )
 
-    sizes = [size[label] for label in output]
-    return Dimensions([sizes[:n_rows], sizes[n_rows:]])
+    rows = [index[label] for label in output[:n_rows]]
+    cols = [index[label] for label in output[n_rows:]]
+
+    try:
+        return Dimensions(
+            _infer_out_dim_structure(cols), _infer_out_dim_structure(rows)
+        )
+    except NotImplementedError:
+        # Dimensions raises it too, for superoperator rows with plain columns.
+        return Dimensions([[n for n, _ in rows], [n for n, _ in cols]])
 
 
 @lru_cache(maxsize=1024)
@@ -243,8 +255,10 @@ def einsum(
         The objects to contract.
     out_dims: list of list of int, optional
         Dims of the output, to group its indices as an operator-ket or a
-        superoperator. By default the output has one flat list of row dims
-        and one of column dims.
+        superoperator. By default each output index keeps the place it had
+        in the dims of its operand, so the output is a superoperator or an
+        operator-ket when its indices form one. Otherwise the output has
+        one flat list of row dims and one of column dims.
 
     Returns
     -------
