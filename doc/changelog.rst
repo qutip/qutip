@@ -13,17 +13,15 @@ full: 2026-12-??
 
 QuTiP 5.4.0 brings new solvers, support for Python 3.15 (minimum is now 3.12), and many bug fixes, performance optimisations and documentation improvements.
 The Universal Lindblad master equation solver is new, and the Dysolve solver is no longer experimental and now supports multiple drives of various forms.
-A new guides covers parallelisation, local products and internals.
+New guides covers parallelisation, local products and internals.
 This release includes contributions from multiple new contributors!
 
 
 Key features
 ------------
-- Add the Universal Lindblad master equation solver, based on the work of Frederik Nathan and Mark S. Rudner. (#2860)
-  [https://journals.aps.org/prb/abstract/10.1103/PhysRevB.102.115109]
-- The Dysolve solver, a Schrödinger equation solver for fast-driven systems by Ross Shillito et al., is no longer experimental.
+- Add the Universal Lindblad master equation solver, based on the work of `Frederik Nathan and Mark S. Rudner <https://journals.aps.org/prb/abstract/10.1103/PhysRevB.102.115109>`_. (#2860)
+- The Dysolve solver, a Schrödinger equation solver for fast-driven systems by `Ross Shillito et al. <https://journals.aps.org/prresearch/abstract/10.1103/PhysRevResearch.3.033266>`_, is no longer experimental.
   It is much faster and more flexible, and supports multiple drives of various forms. (#2894)
-  [https://journals.aps.org/prresearch/abstract/10.1103/PhysRevResearch.3.033266]
 - Migrate the wrapper around Intel's PARDISO solver to ``pydiso``,
   which is more stable and supports more options than calling MKL directly with ctypes. (#2992)
 - Add support for Python 3.15. (#3002)
