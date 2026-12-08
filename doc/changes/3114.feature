@@ -1,1 +1,1 @@
-Speed up einsum and einsum_dense
+Speed up einsum, einsum_dense and add support for superoperators
