@@ -7,7 +7,10 @@ from functools import lru_cache, partial
 
 from qutip.core.data import einsum as _data_einsum, extract
 from qutip.typing import DimensionLike
-from .dimensions import Dimensions, dims_to_tensor_perm, dims_to_tensor_shape
+from .dimensions import (
+    Compound, Dimensions, SuperSpace,
+    dims_to_tensor_perm, dims_to_tensor_shape,
+)
 from .qobj import Qobj
 
 
@@ -26,6 +29,28 @@ def _to_data_axes(labels, dims):
             f"dims {dims}."
         )
     return "".join(label for _, label in sorted(zip(axes, labels)))
+
+
+def _index_nested_dim_structure(space):
+    """
+    Return the nested dims structure of each flat index of a Space.
+    """
+    if isinstance(space, Compound):
+        return [
+            structure
+            for part in space.spaces
+            for structure in _index_nested_dim_structure(part)
+        ]
+
+    if isinstance(space, SuperSpace):
+        row_space, col_space = space.oper.to_, space.oper.from_
+        return [
+            ((space.superrep, is_column), *structure)
+            for is_column, oper_space in enumerate([row_space, col_space])
+            for structure in _index_nested_dim_structure(oper_space)
+        ]
+
+    return [()] * len(space.flat())
 
 
 def _infer_out_dims(inputs, output, op_dims):
