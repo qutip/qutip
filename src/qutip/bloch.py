@@ -707,7 +707,7 @@ class Bloch:
 
     def _is_inline_backend(self):
         backend = matplotlib.get_backend()
-        return backend == "module://matplotlib_inline.backend_inline"
+        return backend in ("inline","module://matplotlib_inline.backend_inline")
 
     def render(self):
         """
