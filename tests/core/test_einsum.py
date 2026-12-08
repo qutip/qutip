@@ -85,6 +85,20 @@ _nested_super = qutip.Qobj(
         id="superoperator_multiplication_flat_out_dims",
     ),
     pytest.param(
+        "ab,bcdez->acdez",
+        [qutip.sigmax(), _dm_ket],
+        qutip.spre(qutip.tensor(qutip.sigmax(), qutip.qeye(3))) @ _dm_ket,
+        _dm_ket.dims,
+        id="operator_on_operator_ket_out_dims",
+    ),
+    pytest.param(
+        "ab,cd->acbd",
+        [_qutrit_to_qubit, _qutrit_to_qubit.dag().trans()],
+        _rectangular_super,
+        _rectangular_super.dims,
+        id="sprepost_from_operators_out_dims",
+    ),
+    pytest.param(
         "yijkl,ijklz->",
         [_oper_bra, _oper_ket],
         complex(_oper_bra @ _oper_ket),
