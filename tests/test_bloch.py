@@ -741,6 +741,38 @@ class TestBloch:
         b2.add_points([0, 0, -1])
         b2.make_sphere()
 
+    def test_clear_resets_point_colors(self):
+        b = Bloch()
+        b.add_points([0, 0, 1], colors="r")
+        b.clear()
+        assert b._inner_point_color == []
+
+        b.add_points([1, 0, 0])
+        assert b._inner_point_color == [None]
+
+        b.add_states(ket("0"), kind="point", colors="r")
+        b.clear()
+        assert b._inner_point_color == []
+
+        b.add_points([0, 1, 0])
+        assert b._inner_point_color == [None]
+
+        pyplot = pytest.importorskip("matplotlib.pyplot")
+        b_ref = Bloch()
+        b_ref.add_points([0, 1, 0])
+        try:
+            b.make_sphere()
+            b_ref.make_sphere()
+            np.testing.assert_allclose(
+                b.axes.collections[-1].get_facecolors(),
+                b_ref.axes.collections[-1].get_facecolors(),
+            )
+        finally:
+            if b.fig is not None:
+                pyplot.close(b.fig)
+            if b_ref.fig is not None:
+                pyplot.close(b_ref.fig)
+
 
     @check_pngs_equal
     def test_color_sorting(self, fig_test=None, fig_ref=None):
