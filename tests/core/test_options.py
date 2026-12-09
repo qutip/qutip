@@ -103,3 +103,17 @@ class TestOptionsOverhead:
         with CoreOptions(default_dtype_scope=current):
             pass
         assert applied == []
+
+    def test_setitem_skips_unchanged_property(self, monkeypatch):
+        applied = []
+        monkeypatch.setitem(
+            CoreOptions._properties, "default_dtype_scope", applied.append
+        )
+
+        current = settings.core["default_dtype_scope"]
+        with CoreOptions():
+            settings.core["default_dtype_scope"] = current
+            assert applied == []
+
+            settings.core["default_dtype_scope"] = "full"
+            assert applied == ["full"]

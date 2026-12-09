@@ -119,3 +119,23 @@ def test_simdiag_errors(ops, error):
     with pytest.raises(TypeError) as err:
         qutip.simdiag(ops)
     assert error in str(err.value)
+
+
+@pytest.mark.parametrize('ops', [
+    pytest.param([qutip.basis(2, 0).proj(), qutip.basis(2, 1).proj()],
+                 id="orthogonal projectors"),
+    pytest.param([
+        (qutip.basis(2, 0) + qutip.basis(2, 1)).unit().proj(),
+        (qutip.basis(2, 0) - qutip.basis(2, 1)).unit().proj(),
+    ], id="rotated orthogonal projectors"),
+    pytest.param([qutip.qzero(2), qutip.sigmaz()], id="zero operator"),
+])
+def test_simdiag_zero_product(ops):
+    all_evals, evecs = qutip.simdiag(ops)
+    for matrix, evals in zip(ops, all_evals):
+        for eval, evec in zip(evals, evecs):
+            np.testing.assert_allclose(
+                (matrix * evec).full(),
+                (evec * eval).full(),
+                atol=1e-14,
+            )

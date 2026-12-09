@@ -96,7 +96,9 @@ def simdiag(
             raise TypeError('Matrices must be Hermitian')
         for kk in range(jj):
             B = ops[kk]
-            if (A * B - B * A).norm() / (A * B).norm() > tol:
+            comm_norm = (A * B - B * A).norm()
+            scale = A.norm() * B.norm()
+            if comm_norm > tol * scale:
                 raise TypeError('Matrices must commute.')
 
     if use_dense_solver:

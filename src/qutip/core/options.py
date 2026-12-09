@@ -41,6 +41,8 @@ class QutipOptions:
 
     def __setitem__(self, key: str, value: Any) -> None:
         # Let the dict catch the KeyError
+        if self.options[key] == value:
+            return
         self.options[key] = value
         if (
             key in self._properties
