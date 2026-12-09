@@ -143,7 +143,7 @@ Documentation improvements
 - Fix the Monte Carlo guide trajectory-count example by defining the collapse and expectation operator lists and correcting the solver call syntax. (#3056, by Bharadwaj B Chand)
 - Apply sphinx-lint and normalize headers. (#3057)
 - Document that QuTiP's quantum solvers work in units where ``hbar = 1``. (#3070, by varunika rai)
-- Fix the ``state0`` parameter name in the ``StochasticSolver.start`` docstring. (#3072, by Lim Jooyoung) [s]
+- Fix the ``state0`` parameter name in the ``StochasticSolver.start`` docstring. (#3072, by Lim Jooyoung)
 - Fix a ``NameError`` in the ``spectrum_ex1.py`` guide script, which called the undefined ``plt.show()`` instead of ``pyplot.show()``. (#3080, by Dipankar Chettri)
 - Fix a ``TypeError`` in three ``mesolve`` documentation examples, which still passed ``e_ops`` as a positional argument. (#3085, by Dipankar Chettri)
 - Fix the ``measurement`` docstring of ``StochasticResult``, which was not a raw string, so its LaTeX raised a ``SyntaxWarning`` and rendered incorrectly. (#3089, Dipankar Chettri)
@@ -155,7 +155,7 @@ Documentation improvements
 Miscellaneous
 -------------
 
-- Switch from setuptools to meson for the build. (#2958, by Mayank Goel) [r]
+- Switch from setuptools to meson for the build. (#2958, by Mayank Goel)
 - Add a test checking the correctness of the ``isherm`` attribute when the state is a propagator. (#2987)
 - Add seeds to mathematical tests.
   Add reusable test classes to ``qutip.testing``. (#3000)
