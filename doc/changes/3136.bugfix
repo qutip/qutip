@@ -1,0 +1,1 @@
+Fixed time-dependent `np.einsum` perturbation-axis indexing in `Dysolve._get_subprop` for higher Dyson orders (`n >= 2`).
