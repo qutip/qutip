@@ -32,19 +32,18 @@ cpdef Data _br_term_data(Data A, double[:, ::1] spectrum,
     """
     cdef object cutoff_arr
     cdef int nrows = A.shape[0], a, b, c, d
-    cdef Data S, I, AT, ATS, ATST, out, C
+    cdef Data S, I, AS, AST, out, C
     cdef type cls = type(A)
 
     S = _data.to(cls, _data.mul(_data.Dense(spectrum), 0.5))
     I = _data.identity[cls](nrows)
-    AT = _data.transpose(A)
-    ATS = _data.multiply(AT, S)
-    ATST = _data.multiply(AT, _data.transpose(S))
+    AS = _data.multiply(A, S)
+    AST = _data.multiply(A, _data.transpose(S))
 
-    out = _data.kron(ATST, A)
-    out = _data.add(out, _data.kron(AT, _data.transpose(ATS)))
-    out = _data.sub(out, _data.kron(I, _data.transpose(_data.matmul(ATS, AT))))
-    out = _data.sub(out, _data.kron(_data.matmul(AT, ATST), I))
+    out = _data.kron_transpose(AS, A)
+    out = _data.add(out, _data.kron_transpose(A, AST))
+    out = _data.sub(out, _data.kron(I, _data.matmul(A, AST)))
+    out = _data.sub(out, _data.kron_transpose(_data.matmul(AS, A), I))
 
     if cutoff == np.inf:
         return out
@@ -359,18 +358,17 @@ cpdef Data _br_cterm_data(Data A, Data B, double[:, ::1] spectrum,
     """
     cdef object cutoff_arr
     cdef int nrows = A.shape[0], a, b, c, d
-    cdef Data S, I, AT, BT, P1, P2, P3, P4
+    cdef Data S, ST, I, P1, P2, P3, P4
     cdef type cls = type(A)
 
     S = _data.to(cls, _data.mul(_data.Dense(spectrum), 0.5))
+    ST = _data.transpose(S)
     I = _data.identity[cls](nrows)
-    AT = _data.transpose(A)
-    BT = _data.transpose(B)
 
-    P1 = _data.kron(_data.multiply(BT, _data.transpose(S)), A)
-    P2 = _data.kron(BT, _data.transpose(_data.multiply(AT, S)))
-    P3 = _data.kron(I, _data.transpose(_data.matmul(_data.multiply(AT, S), BT)))
-    P4 = _data.kron(_data.matmul(AT, _data.multiply(BT, _data.transpose(S))), I)
+    P1 = _data.kron_transpose(_data.multiply(B, S), A)
+    P2 = _data.kron_transpose(B, _data.multiply(A, ST))
+    P3 = _data.kron(I, _data.matmul(B, _data.multiply(A, ST)))
+    P4 = _data.kron_transpose(_data.matmul(_data.multiply(B, S), A), I)
 
     out = _data.add(_data.sub(P1, P3), _data.sub(P2, P4))
 
