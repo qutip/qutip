@@ -18,7 +18,7 @@ def correlation_matrix(basis, rho=None):
 
     .. math::
 
-        C_{mn} = \langle a_m a_n \rangle
+        C_{mn} = \langle a_n a_m \rangle
 
     Parameters
     ----------
@@ -62,7 +62,7 @@ def covariance_matrix(basis, rho, symmetrized=True):
 
     .. math::
 
-        V_{mn} = \langle a_m a_n\rangle -
+        V_{mn} = \langle a_n a_m\rangle -
         \langle a_m \rangle \langle a_n\rangle
 
     Parameters
