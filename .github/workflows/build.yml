@@ -234,9 +234,14 @@ jobs:
           path: wheels
           merge-multiple: true
 
+      - name: Stage specific distributions
+        run: |
+          mkdir -p dist-to-publish
+          cp wheels/*.whl wheels/*.tar.gz dist-to-publish
+
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
-          packages-dir: wheels/
+          packages-dir: dist-to-publish/
           verbose: true
 
 
@@ -257,10 +262,15 @@ jobs:
           path: wheels
           merge-multiple: true
 
+      - name: Stage specific distributions
+        run: |
+          mkdir -p dist-to-publish
+          cp wheels/*.whl wheels/*.tar.gz dist-to-publish
+
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
           repository-url: https://test.pypi.org/legacy/
-          packages-dir: wheels/
+          packages-dir: dist-to-publish/
           skip-existing: true
           verbose: true
 
