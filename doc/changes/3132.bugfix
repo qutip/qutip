@@ -1,1 +1,0 @@
-Fix Bloch sphere being displayed twice in Jupyter notebooks with matplotlib >= 3.9 and IPython >= 8.24, where the inline backend is reported as "inline".

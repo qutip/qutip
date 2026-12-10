@@ -1,1 +1,0 @@
-Fixed ``StochasticSolver.start`` raising an ``UnboundLocalError`` when a ``Wiener`` object was passed as ``seed``.

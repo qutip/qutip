@@ -1,1 +1,0 @@
-Fix transpose bug in Bloch-Redfield tensor builders (`_br_term_*` and `_br_cterm_*`) for complex coupling operators.

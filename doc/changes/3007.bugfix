@@ -1,1 +1,0 @@
-Fixed the LaTeX rendering of numbers in scientific notation, which showed a stray "imes" instead of the multiplication sign.
