@@ -302,3 +302,35 @@ def test_solve_interface(random_generator):
 
     with CoreOptions(atol=tol, rtol=tol):
         assert dy_results.states[40] == results.states[40]
+
+
+def test_envelopes_multiple_drives():
+    H0 = sigmaz()
+    c1 = coefficient(lambda t: 1.0 + 0.5 * t)
+    c2 = coefficient(lambda t: 0.7 * np.cos(2.0 * t))
+    drives = [
+        dysolve.Drive(sigmax(), 5.0, "cos", envelope=c1),
+        dysolve.Drive(sigmay(), 7.0, "sin", envelope=c2),
+    ]
+    dy_instance = Dysolve(H0, drives, options={"step_size": 0.001, "order": 3})
+
+    H = H0 + sum((_drive2QobjEvo(d) for d in drives), start=QobjEvo(H0 * 0))
+    prop = propagator(H, 0.1, options={"atol": 1e-10, "rtol": 1e-8})
+    dy_prop = dy_instance.propagator(0.1)
+    with CoreOptions(atol=1e-5, rtol=1e-5):
+        assert dy_prop == prop
+
+
+def test_envelopes_zero_drive_invariance():
+    H0 = sigmaz()
+    c1 = coefficient(lambda t: 1.0)
+    c_zero = coefficient(lambda t: 0.0)
+    d1 = dysolve.Drive(sigmay(), 7.0, "exp", envelope=c1)
+    d2 = dysolve.Drive(sigmax(), 3.0, "exp", envelope=c_zero)
+
+    psi0 = basis(2, 0)
+    tlist = [0.0, 0.1]
+    res1 = dysolve(H0, [d1], psi0, tlist, options={"order": 2})
+    res2 = dysolve(H0, [d1, d2], psi0, tlist, options={"order": 2})
+    with CoreOptions(atol=1e-14, rtol=1e-14):
+        assert res1.states[-1] == res2.states[-1]
