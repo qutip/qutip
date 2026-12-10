@@ -122,7 +122,7 @@ jobs:
           - case-name: macos - Python 3.14
             os: macos-latest
             python-version: "3.14"
-            qutip-optional: "[graphics,runtime_compilation,ipython,extras]"
+            qutip-optional: "[graphics,runtime_compilation,ipython,extras,semidefinite]"
             pytest-extra-options: "-W ignore:Matrix:scipy.linalg._misc.LinAlgWarning"
 
           - case-name: macos - old setup
