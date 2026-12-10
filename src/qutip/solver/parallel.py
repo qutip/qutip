@@ -485,8 +485,6 @@ def mpi_pmap(task, values, task_args=None, task_kwargs=None,
     ) is not None
     loky_rt = sys.modules.get("loky.backend.resource_tracker")
     loky_tracker = getattr(loky_rt, "_resource_tracker", None)
-    # The tracker object always has a ``_fd`` attribute: it is ``None`` until
-    # the tracker process is started.
     loky_active = getattr(loky_tracker, "_fd", None) is not None
 
     if mp_active or loky_active:
