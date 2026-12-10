@@ -103,6 +103,10 @@ Bug Fixes
   Only the covariance blocks were rescaled by ``g**2 / 2`` while ``det(V)`` used the unscaled matrix; the whole matrix is now rescaled first. (#3116, Varunika Rai)
 - Apply the ``frame_width`` setting to both halves of the Bloch sphere wireframe. (#3118, by Raid Waleed)
 - Fixed a ``ZeroDivisionError`` in ``qutip.simdiag()`` when commuting Hermitian operators have a zero product (such as orthogonal projectors). (#3128, by Rohan Dedhia)
+- Fix transpose bug in Bloch-Redfield tensor builders for complex coupling operators. (#3126, by dhrub chatterjee)
+- Fix Bloch sphere being displayed twice in Jupyter notebooks with matplotlib >= 3.9 and IPython >= 8.24. (#3132, by Harsh Raj)
+- Fix the resource tracker check in ``mpi_pmap``, which raised a ``TypeError`` whenever loky had been imported. (#3138, by Rahul Adya)
+- Fixed time-dependent `np.einsum` perturbation-axis indexing in `Dysolve._get_subprop` for higher Dyson orders (`n >= 2`). (#3140, by Rohan Dedhia)
 
 
 Removals

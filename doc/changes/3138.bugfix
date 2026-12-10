@@ -1,1 +1,0 @@
-Fix the resource tracker check in ``mpi_pmap``, which raised a ``TypeError`` whenever loky had been imported.
