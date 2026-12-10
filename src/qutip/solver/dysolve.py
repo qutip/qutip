@@ -415,10 +415,13 @@ class Dysolve:
             ws = np.add.outer(ws_vec, ws)
             Sns_n = Sns[n]
             if self.td:
+                envelope_args = []
+                for i in range(n):
+                    envelope_args.extend((envelopes, [i]))
                 Sns_n = np.einsum(
                     Sns_n,
                     np.arange(n + 2),
-                    *[envelopes, [0]] * n,
+                    *envelope_args,
                     np.arange(n + 2),
                 )
             subpropagator += (
