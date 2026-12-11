@@ -1,0 +1,1 @@
+Raise a clear error when Qobj.eigenstates gets an unsupported output_type.
