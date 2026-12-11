@@ -2,6 +2,7 @@ import numpy as np
 from qutip import convert_unit, clebsch, n_thermal
 import qutip.utilities as utils
 from functools import partial
+import warnings
 import pytest
 
 
@@ -13,10 +14,23 @@ import pytest
     pytest.param(np.array([0, np.log(2), np.log(3), np.log(4)]), 1,
                  np.array([0, 1, 1/2, 1/3]), id="array"),
     pytest.param(np.array([0, np.log(2), np.log(3), np.log(4)]), 0,
-                 np.array([0, 0, 0, 0]), id="array_0temp")
+                 np.array([0, 0, 0, 0]), id="array_0temp"),
+    # 1 / (exp(x) - 1) = 1/x - 1/2 + x/12 - ... for small x
+    pytest.param(1e-12, 1, 1e12 - 0.5, id="small_w"),
+    pytest.param(-1e-12, 1, -1e12 - 0.5, id="small_negative_w"),
+    pytest.param(1000, 1, 0, id="large_w"),
+    pytest.param(-1000, 1, -1, id="large_negative_w"),
 ])
 def test_n_thermal(w, w_th, expected):
     np.testing.assert_allclose(n_thermal(w, w_th), expected)
+
+
+def test_n_thermal_low_temperature_no_overflow_warning():
+    w = np.array([1., 1000.])
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        result = n_thermal(w, 1.)
+    np.testing.assert_allclose(result, [1 / np.expm1(1.), 0])
 
 
 def _get_converter(orig, target):
