@@ -77,14 +77,19 @@ def _conj(W, A):
 
 
 @functools.lru_cache
-def initialize_constraints_on_dnorm_problem(dim):
+def initialize_constraints_on_dnorm_problem(dim, dim_out=None):
+    # dim is the dimension of the input space of the map and dim_out the
+    # dimension of its output space, which defaults to dim.
+    if dim_out is None:
+        dim_out = dim
+
     # Start assembling constraints and variables.
     constraints = []
 
-    # Make a complex variable for X.
-    X = _complex_var(dim**2, dim**2, "X")
+    # Make a complex variable for X, which has the shape of the Choi matrix.
+    X = _complex_var(dim * dim_out, dim * dim_out, "X")
 
-    # Make complex variables for rho0 and rho1.
+    # Make complex variables for rho0 and rho1, which act on the input space.
     rho0 = _complex_var(dim, dim, "rho0")
     rho1 = _complex_var(dim, dim, "rho1")
     constraints += _make_constraints(rho0, rho1)
@@ -93,11 +98,11 @@ def initialize_constraints_on_dnorm_problem(dim):
     # Since we're using column-stacking, but Watrous used row-stacking,
     # we need to swap the order in Rho0 and Rho1. This is not straightforward,
     # as CVXPY requires that the constant be the first argument. To solve this,
-    # We conjugate by SWAP.
-    W = swap(dim, dim).full()
+    # We conjugate by SWAP, which takes (output, input) to (input, output).
+    W = swap(dim_out, dim).full()
     W = Complex(re=W.real, im=W.imag)
-    Rho0 = _conj(W, _kron(np.eye(dim), rho0))
-    Rho1 = _conj(W, _kron(np.eye(dim), rho1))
+    Rho0 = _conj(W, _kron(np.eye(dim_out), rho0))
+    Rho1 = _conj(W, _kron(np.eye(dim_out), rho1))
 
     Y = cvxpy.bmat(
         [
@@ -112,32 +117,35 @@ def initialize_constraints_on_dnorm_problem(dim):
     return X, constraints
 
 
-def dnorm_problem(dim):
+def dnorm_problem(dim, dim_out=None):
     """
     Creade the cvxpy ``Problem`` for the dnorm metric using dense arrays
     """
-    X, constraints = initialize_constraints_on_dnorm_problem(dim)
-    Jr = cvxpy.Parameter((dim**2, dim**2))
-    Ji = cvxpy.Parameter((dim**2, dim**2))
+    if dim_out is None:
+        dim_out = dim
+    X, constraints = initialize_constraints_on_dnorm_problem(dim, dim_out)
+    Jr = cvxpy.Parameter((dim * dim_out, dim * dim_out))
+    Ji = cvxpy.Parameter((dim * dim_out, dim * dim_out))
     # The objective, however, depends on J.
     objective = cvxpy.Maximize(cvxpy.trace(Jr.T @ X.re + Ji.T @ X.im))
     problem = cvxpy.Problem(objective, constraints)
     return problem, Jr, Ji
 
 
-def dnorm_sparse_problem(dim, J_dat):
+def dnorm_sparse_problem(dim, J_dat, dim_out=None):
     """
     Creade the cvxpy ``Problem`` for the dnorm metric using sparse arrays
     """
-    X, constraints = initialize_constraints_on_dnorm_problem(dim)
+    if dim_out is None:
+        dim_out = dim
+    X, constraints = initialize_constraints_on_dnorm_problem(dim, dim_out)
     J_val = J_dat.tocoo()
 
-    def adapt_sparse_params(A_val, dim):
+    def adapt_sparse_params(A_val, side_size):
         # This detour is needed as pointed out in cvxgrp/cvxpy#1159, as cvxpy
         # can not solve with parameters that aresparse matrices directly.
         # Solutions have to be made through calling cvxpy.reshape on
         # the original sparse matrix.
-        side_size = dim**2
         A_nnz = cvxpy.Parameter(A_val.nnz)
 
         A_data = np.ones(A_nnz.size)
@@ -153,11 +161,14 @@ def dnorm_sparse_problem(dim, J_dat):
         A_nnz.value = A_val.data
         return A
 
+    # The Choi matrix is square, with side dim * dim_out.
+    side_size = dim * dim_out
+
     Jr_val = J_val.real
-    Jr = adapt_sparse_params(Jr_val, dim)
+    Jr = adapt_sparse_params(Jr_val, side_size)
 
     Ji_val = J_val.imag
-    Ji = adapt_sparse_params(Ji_val, dim)
+    Ji = adapt_sparse_params(Ji_val, side_size)
 
     # The objective, however, depends on J.
     objective = cvxpy.Maximize(cvxpy.trace(Jr.T @ X.re + Ji.T @ X.im))
