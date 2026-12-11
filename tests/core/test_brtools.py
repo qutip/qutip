@@ -442,3 +442,74 @@ def test_bloch_redfield_tensor_spectral_callable():
     )
     assert isinstance(R_eigs, qutip.Qobj)
     assert isinstance(evecs, qutip.Qobj)
+
+
+def test_brcrossterm_time_dependent_b_op_and_arguments():
+    H = 0.5 * qutip.sigmaz() + 0.2 * qutip.sigmax()
+    a_op = qutip.destroy(2)
+    b_op = qutip.QobjEvo([a_op.dag(), lambda t: np.cos(t) + 2.0])
+    spec = qutip.coefficient(
+        lambda t, w=0, g=1.0: g * (w >= 0), args={'w': 0, 'g': 1.0}
+    )
+
+    R_fock = brcrossterm(H, a_op, b_op, spec, fock_basis=True)
+    assert isinstance(R_fock, qutip.QobjEvo)
+
+    state = qutip.operator_to_vector(qutip.rand_dm(2, seed=1))
+    for t in [0.0, 0.7]:
+        R_static = brcrossterm(H, a_op, b_op(t), spec, fock_basis=True)
+        np.testing.assert_allclose(
+            (R_fock(t) @ state).full(),
+            (R_static @ state).full(),
+            rtol=1e-13,
+            atol=1e-13,
+        )
+
+    H_td = qutip.QobjEvo([H, '1'])
+    R_eig, _ = brcrossterm(
+        H_td, a_op, a_op.dag(), spec,
+        fock_basis=False, br_computation_method='dense'
+    )
+    R_eig.arguments({'g': 2.0})
+
+    R_ref, _ = brcrossterm(
+        H_td, a_op, a_op.dag(),
+        qutip.coefficient(
+            lambda t, w=0, g=2.0: g * (w >= 0), args={'w': 0, 'g': 2.0}
+        ),
+        fock_basis=False, br_computation_method='dense'
+    )
+    np.testing.assert_allclose(
+        R_eig(0.3).full(), R_ref(0.3).full(), rtol=1e-13, atol=1e-13
+    )
+    np.testing.assert_allclose(
+        R_eig.matmul_data(0.3, state.data).to_array(),
+        (R_ref(0.3) @ state).full(),
+        rtol=1e-13,
+        atol=1e-13,
+    )
+
+
+@pytest.mark.parametrize('fermionic', [False, True])
+def test_bloch_redfield_tensor_complex_hamiltonian_basis(fermionic):
+    H = 0.7 * qutip.sigmax() + 0.5 * qutip.sigmay() + 0.4 * qutip.sigmaz()
+    c_ops = [0.2 * qutip.sigmam()]
+    if fermionic:
+        env = qutip.LorentzianEnvironment(T=0.5, mu=0.1, gamma=0.05, W=5.0)
+        a_ops = [(qutip.destroy(2), env)]
+    else:
+        a_ops = [(qutip.sigmax(), lambda w: 0.2 if w >= 0 else 0.05)]
+
+    R_fock = bloch_redfield_tensor(H, a_ops, c_ops=c_ops, fock_basis=True)
+    R_eigs, evecs = bloch_redfield_tensor(
+        H, a_ops, c_ops=c_ops, fock_basis=False
+    )
+
+    state = qutip.operator_to_vector(qutip.rand_dm(2, seed=42))
+    fock_computed = R_fock @ state
+    eig_computed = qutip.sprepost(evecs, evecs.dag()) @ (
+        R_eigs @ qutip.sprepost(evecs.dag(), evecs) @ state
+    )
+    np.testing.assert_allclose(
+        fock_computed.full(), eig_computed.full(), rtol=1e-13, atol=1e-13
+    )
