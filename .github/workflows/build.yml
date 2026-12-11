@@ -36,8 +36,8 @@ jobs:
       - name: Set confirmation is triggered by tag
         if: github.event_name == 'release'
         # TODO: set to the version when working.
-        run: echo "CONFIRM_REF=test" >> "$GITHUB_ENV"
-        # run: echo "CONFIRM_REF=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+        #run: echo "CONFIRM_REF=test" >> "$GITHUB_ENV"
+        run: echo "CONFIRM_REF=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
 
       - name: Compare confirmation to current reference
         id: mode
