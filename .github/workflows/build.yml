@@ -36,8 +36,8 @@ jobs:
       - name: Set confirmation is triggered by tag
         if: github.event_name == 'release'
         # TODO: set to the version when working.
-        run: echo "CONFIRM_REF=test" >> "$GITHUB_ENV"
-        # run: echo "CONFIRM_REF=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+        #run: echo "CONFIRM_REF=test" >> "$GITHUB_ENV"
+        run: echo "CONFIRM_REF=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
 
       - name: Compare confirmation to current reference
         id: mode
@@ -234,9 +234,14 @@ jobs:
           path: wheels
           merge-multiple: true
 
+      - name: Stage specific distributions
+        run: |
+          mkdir -p dist-to-publish
+          cp wheels/*.whl wheels/*.tar.gz dist-to-publish
+
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
-          packages-dir: wheels/
+          packages-dir: dist-to-publish/
           verbose: true
 
 
@@ -257,10 +262,15 @@ jobs:
           path: wheels
           merge-multiple: true
 
+      - name: Stage specific distributions
+        run: |
+          mkdir -p dist-to-publish
+          cp wheels/*.whl wheels/*.tar.gz dist-to-publish
+
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
           repository-url: https://test.pypi.org/legacy/
-          packages-dir: wheels/
+          packages-dir: dist-to-publish/
           skip-existing: true
           verbose: true
 
@@ -285,7 +295,7 @@ jobs:
           merge-multiple: true
 
       - name: Sign the dists with Sigstore
-        uses: sigstore/gh-action-sigstore-python@v3
+        uses: sigstore/gh-action-sigstore-python@v3.5.0
         with:
           inputs: ./wheels/*.tar.gz ./wheels/*.whl
           release-signing-artifacts: false
