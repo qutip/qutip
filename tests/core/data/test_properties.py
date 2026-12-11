@@ -201,6 +201,26 @@ class Test_isdiag:
         data = _data.to(datatype, _data.Dense(mat))
         assert not _data.isdiag(data)
 
+    @pytest.mark.parametrize("shape", [(2, 5), (5, 2), (5, 5)])
+    def test_isdiag_tol(self, shape, datatype):
+        mat = np.zeros(shape)
+        mat[0, 0] = 1
+        mat[1, 0] = 1e-10
+        with CoreOptions(auto_tidyup=False):
+            data = _data.to(datatype, _data.Dense(mat))
+        assert _data.isdiag(data, tol=1e-8)
+        assert not _data.isdiag(data, tol=1e-12)
+
+    def test_isdiag_tol_default(self, datatype):
+        mat = np.eye(4)
+        mat[2, 1] = 1e-10
+        with CoreOptions(auto_tidyup=False):
+            data = _data.to(datatype, _data.Dense(mat))
+            with CoreOptions(atol=1e-8):
+                assert _data.isdiag(data)
+            with CoreOptions(atol=1e-14):
+                assert not _data.isdiag(data)
+
 
 class TestIsEqual:
     @pytest.fixture(autouse=True)
