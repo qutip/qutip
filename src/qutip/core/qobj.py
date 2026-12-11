@@ -1739,6 +1739,11 @@ class Qobj:
         It is designed to compute only a few eigenvalues and can give wrong
         results when all eigenvalues are asked.
         """
+        if output_type not in ('kets', 'oper'):
+            raise ValueError(
+                "output_type must be 'kets' or 'oper', "
+                f"got {output_type!r}"
+            )
         if isinstance(self.data, _data.CSR) and sparse:
             evals, evecs = _data.eigs_csr(self.data,
                                           isherm=self._isherm,
