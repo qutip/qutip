@@ -338,7 +338,7 @@ class MultiTrajResult(_BaseResult):
         avg, avg2 = self._average_computer()
         target = np.array(
             [
-                atol + rtol * mean
+                atol + rtol * abs(mean)
                 for mean, (atol, rtol) in zip(avg, self._target_tols)
             ]
         )
