@@ -467,6 +467,26 @@ def test_target_tol(improved_sampling):
                   options=options, target_tol=1e-6)
     assert res.stats['end_condition'] == 'ntraj reached'
 
+def test_target_tol_sign():
+    # The relative part of target_tol follows the size of the expectation
+    # value, not its sign.  An observable and its negative have the same
+    # standard deviation, so they need the same number of trajectories.
+    times = np.linspace(0, 4, 40)
+    H = qutip.sigmax()
+    c_ops = [qutip.sigmam()]
+    state = qutip.basis(2, 0)
+    options = {'map': 'serial'}
+
+    res = mcsolve(H, state, times, c_ops, e_ops=[qutip.sigmaz()], ntraj=2000,
+                  options=options, target_tol=(0.05, 0.5), seeds=11)
+    flipped = mcsolve(H, state, times, c_ops, e_ops=[-qutip.sigmaz()],
+                      ntraj=2000, options=options, target_tol=(0.05, 0.5),
+                      seeds=11)
+
+    assert res.stats['end_condition'] == 'target tolerance reached'
+    assert flipped.stats['end_condition'] == 'target tolerance reached'
+    assert res.num_trajectories == flipped.num_trajectories
+
 @pytest.mark.parametrize("improved_sampling", [True, False])
 @pytest.mark.parametrize("mixed_initial_state", [True, False])
 def test_super_H(improved_sampling, mixed_initial_state):

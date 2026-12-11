@@ -1,0 +1,1 @@
+Make the relative part of `target_tol` in the multi-trajectory solvers follow the magnitude of the expectation value, so the tolerance no longer vanishes for negative means.
