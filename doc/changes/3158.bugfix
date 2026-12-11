@@ -1,0 +1,1 @@
+Use the absolute mean in the target tolerance of Monte Carlo solvers, so it no longer vanishes for negative expectation values.
