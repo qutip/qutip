@@ -1185,6 +1185,44 @@ def test_dual_channel(sub_dimensions, random_generator, n_trials=50):
     np.testing.assert_allclose(primals, duals)
 
 
+@pytest.mark.parametrize(["in_dims", "out_dims"], [
+    pytest.param([2], [3], id="2->3"),
+    pytest.param([3], [2], id="3->2"),
+    pytest.param([2, 2], [3], id="2x2->3"),
+    pytest.param([2], [3, 2], id="2->3x2"),
+])
+def test_dual_channel_nonsquare(in_dims, out_dims, random_generator):
+    """
+    qutip.Qobj: dual_chan() of a map between spaces of different dimensions
+    is the map with the adjoint Kraus operators, so that
+    Tr[A S(rho)] = Tr[S_dual(A) rho].
+    """
+    d_in, d_out = np.prod(in_dims), np.prod(out_dims)
+    kraus = [
+        qutip.Qobj(
+            random_generator.normal(size=(d_out, d_in))
+            + 1j * random_generator.normal(size=(d_out, d_in)),
+            dims=[out_dims, in_dims],
+        )
+        for _ in range(2)
+    ]
+    S = qutip.kraus_to_super(kraus)
+    S_dual = qutip.to_super(S.dual_chan())
+    expected = qutip.kraus_to_super([op.dag() for op in kraus])
+    assert S_dual.dims == expected.dims
+    np.testing.assert_allclose(S_dual.full(), expected.full(), atol=1e-12)
+
+    A = qutip.rand_herm(d_out, seed=random_generator)
+    A.dims = [out_dims, out_dims]
+    rho = qutip.rand_dm(d_in, seed=random_generator)
+    rho.dims = [in_dims, in_dims]
+    primal = (A * qutip.vector_to_operator(
+        S * qutip.operator_to_vector(rho))).tr()
+    dual = (qutip.vector_to_operator(
+        S_dual * qutip.operator_to_vector(A)) * rho).tr()
+    np.testing.assert_allclose(primal, dual)
+
+
 def test_call(random_generator):
     """
     Test qutip.Qobj: Call
