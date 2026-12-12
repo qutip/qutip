@@ -1080,6 +1080,10 @@ cpdef Data matmul_dag_data(
     Data left, Data right,
     double complex scale=1, Dense out=None
 ):
+    # Only some specialisations of matmul accept an `out` argument, so it is
+    # passed on only when there is one to pass on.
+    if out is None:
+        return matmul(left, right.adjoint(), scale)
     return matmul(left, right.adjoint(), scale, out)
 
 
