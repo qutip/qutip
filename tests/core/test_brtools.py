@@ -423,7 +423,9 @@ def test_brcrossterm_time_dependent_b_op_and_arguments():
     R_fock = brcrossterm(H, a_op, b_op, spec, fock_basis=True)
     assert isinstance(R_fock, qutip.QobjEvo)
 
-    state = qutip.operator_to_vector(qutip.rand_dm(2, seed=1))
+    state = qutip.operator_to_vector(
+        qutip.ket2dm((qutip.basis(2, 0) + 1j * qutip.basis(2, 1)).unit())
+    )
     for t in [0.0, 0.7]:
         R_static = brcrossterm(H, a_op, b_op(t), spec, fock_basis=True)
         np.testing.assert_allclose(
@@ -473,7 +475,9 @@ def test_bloch_redfield_tensor_complex_hamiltonian_basis(fermionic):
         H, a_ops, c_ops=c_ops, fock_basis=False
     )
 
-    state = qutip.operator_to_vector(qutip.rand_dm(2, seed=42))
+    state = qutip.operator_to_vector(
+        qutip.ket2dm((qutip.basis(2, 0) + 1j * qutip.basis(2, 1)).unit())
+    )
     fock_computed = R_fock @ state
     eig_computed = qutip.sprepost(evecs, evecs.dag()) @ (
         R_eigs @ qutip.sprepost(evecs.dag(), evecs) @ state
