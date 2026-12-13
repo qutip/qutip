@@ -329,6 +329,80 @@ cpdef Dense dimensions_dense(Dense matrix, object dimensions, object order):
     return indices_dense(matrix, row_perm, col_perm)
 
 
+def tensor_dense(Dense matrix, shape, order, out_shape):
+    array = matrix.as_ndarray().reshape(shape).transpose(order)
+    return Dense(array.reshape(out_shape))
+
+
+@cython.cdivision(True)
+cdef inline long long _moved(long long position, long long[:] sizes,
+                             long long[:] strides) noexcept nogil:
+    """Row-major position of an element after transposing the tensor."""
+    cdef Py_ssize_t axis
+    cdef long long out = 0
+    for axis in range(sizes.shape[0] - 1, -1, -1):
+        out += (position % sizes[axis]) * strides[axis]
+        position //= sizes[axis]
+        if position == 0:
+            break
+    return out
+
+
+@cython.cdivision(True)
+cpdef CSR tensor_csr(CSR matrix, object shape, object order, object out_shape):
+    cdef long long[:] sizes = np.array(shape, dtype=np.int64)
+    # Stride of each input axis in the transposed tensor.
+    cdef long long[:] strides = np.empty(sizes.shape[0], dtype=np.int64)
+    cdef long long stride = 1
+    for axis in reversed(order):
+        strides[axis] = stride
+        stride *= sizes[axis]
+
+    # When some leading axes span the rows exactly (and so the others span the
+    # columns), the row and column contributions to the new position are
+    # independent, and each only needs to be computed once.
+    cdef bint separable = matrix.shape[0] in np.cumprod([1] + list(shape))
+    cdef idxint n_rows = out_shape[0], n_cols = out_shape[1]
+    cdef idxint nnz = csr.nnz(matrix)
+    cdef idxint *rows = <idxint *> mem.PyMem_Malloc(nnz * sizeof(idxint))
+    cdef idxint *cols = <idxint *> mem.PyMem_Malloc(nnz * sizeof(idxint))
+    cdef long long *col_moved = <long long *> mem.PyMem_Malloc(
+        matrix.shape[1] * sizeof(long long)
+    )
+    cdef idxint row, ptr, col
+    cdef long long row_start, row_moved, new_position
+    try:
+        if rows == NULL or cols == NULL or col_moved == NULL:
+            raise MemoryError
+        with nogil:
+            # -1 marks a column which hasn't been computed yet.
+            memset(col_moved, -1, matrix.shape[1] * sizeof(long long))
+            for row in range(matrix.shape[0]):
+                if matrix.row_index[row] == matrix.row_index[row + 1]:
+                    continue
+                row_start = <long long> row * matrix.shape[1]
+                if separable:
+                    row_moved = _moved(row_start, sizes, strides)
+                for ptr in range(matrix.row_index[row],
+                                 matrix.row_index[row + 1]):
+                    col = matrix.col_index[ptr]
+                    if separable:
+                        if col_moved[col] == -1:
+                            col_moved[col] = _moved(col, sizes, strides)
+                        new_position = row_moved + col_moved[col]
+                    else:
+                        new_position = _moved(row_start + col, sizes, strides)
+                    rows[ptr] = new_position // n_cols
+                    cols[ptr] = new_position % n_cols
+        return csr.from_coo_pointers(
+            rows, cols, matrix.data, n_rows, n_cols, nnz
+        )
+    finally:
+        mem.PyMem_Free(rows)
+        mem.PyMem_Free(cols)
+        mem.PyMem_Free(col_moved)
+
+
 from .dispatch import Dispatcher as _Dispatcher
 import inspect as _inspect
 
@@ -414,6 +488,48 @@ indices.__doc__ =\
 indices.add_specialisations([
     (CSR, CSR, indices_csr),
     (Dense, Dense, indices_dense),
+], _defer=True)
+
+tensor = _Dispatcher(
+    _inspect.Signature([
+        _inspect.Parameter('matrix', _inspect.Parameter.POSITIONAL_ONLY),
+        _inspect.Parameter('shape', _inspect.Parameter.POSITIONAL_OR_KEYWORD),
+        _inspect.Parameter('order', _inspect.Parameter.POSITIONAL_OR_KEYWORD),
+        _inspect.Parameter('out_shape',
+                           _inspect.Parameter.POSITIONAL_OR_KEYWORD),
+    ]),
+    name='tensor',
+    module=__name__,
+    inputs=('matrix',),
+    out=True,
+)
+tensor.__doc__ =\
+    """
+    Transpose the axes of a matrix seen as a tensor, then reshape it back into
+    a matrix.  This is equivalent to
+
+        matrix.reshape(shape).transpose(order).reshape(out_shape)
+
+    on a dense array.  Unlike `permute.dimensions`, axes can move between the
+    rows and the columns, and the matrix does not need to be square.
+
+    Parameters
+    ----------
+    matrix : Data
+        Input matrix.
+
+    shape : list of int
+        Tensor shape of the input, whose product is the number of elements.
+
+    order : list of int
+        New order of the tensor axes, as in `numpy.transpose`.
+
+    out_shape : tuple of int
+        Shape of the output matrix.
+    """
+tensor.add_specialisations([
+    (CSR, CSR, tensor_csr),
+    (Dense, Dense, tensor_dense),
 ], _defer=True)
 
 del _inspect, _Dispatcher
