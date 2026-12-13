@@ -230,6 +230,19 @@ class TestExpm(mixin.TestExpm):
     ]
 
 
+@pytest.mark.parametrize("off_diagonal", [0, 1e-15])
+def test_expm_csr_stored_small_off_diagonal(off_diagonal):
+    # A stored off-diagonal entry, whether zero or below `atol`, must not
+    # overwrite the diagonal element of its column in the result.
+    matrix = scipy.sparse.csr_matrix(
+        (np.array([2, off_diagonal], dtype=complex), [0, 0], [0, 1, 2]),
+        shape=(2, 2),
+    )
+    result = data.expm_csr(CSR(matrix, tidyup=False)).to_array()
+    expected = scipy.linalg.expm(matrix.toarray())
+    np.testing.assert_allclose(result, expected, atol=1e-12)
+
+
 class TestLogm(mixin.TestLogm):
     specialisations = [
         pytest.param(data.logm_dense, Dense, Dense),
