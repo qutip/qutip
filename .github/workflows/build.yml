@@ -297,7 +297,7 @@ jobs:
       - name: Sign the dists with Sigstore
         uses: sigstore/gh-action-sigstore-python@v3.5.0
         with:
-          inputs: ./wheels/*.tar.gz ./wheels/*.whl
+          inputs: ./wheels/*.tar.gz ./wheels/*.whl ./wheels/*.zip
           release-signing-artifacts: false
       - name: Upload artifact signatures to GitHub Release
         env:
