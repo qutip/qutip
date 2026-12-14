@@ -129,6 +129,9 @@ class TestMatmulInPlace(mixin.TestMatmulInPlace):
 
 class TestMatmulDagInPlace(mixin.TestMatmulDagInPlace):
     specialisations = [
+        pytest.param(data.matmul_dag_data, CSR, CSR, CSR, CSR),
+        pytest.param(data.matmul_dag_data, Dia, Dia, Dia, Dia),
+        pytest.param(data.matmul_dag_data, Dia, Dia, Dense, Dense),
         pytest.param(data.matmul_dag_dense_csr_dense, Dense, CSR, Dense, Dense),
         pytest.param(data.matmul_dag_dense_dia_dense, Dense, Dia, Dense, Dense),
         pytest.param(data.matmul_dag_dense, Dense, Dense, Dense, Dense),
