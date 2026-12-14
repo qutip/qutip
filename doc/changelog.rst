@@ -9,7 +9,7 @@ Change Log
 QuTiP 5.4.0
 ===========
 beta: 2026-12-09
-full: 2026-12-??
+full: 2026-12-14
 
 QuTiP 5.4.0 brings new solvers, support for Python 3.15 (minimum is now 3.12), and many bug fixes, performance optimisations and documentation improvements.
 The Universal Lindblad master equation solver is new, and the Dysolve solver is no longer experimental and now supports multiple drives of various forms.
