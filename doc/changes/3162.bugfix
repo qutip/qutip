@@ -1,3 +1,2 @@
 Fix a `TypeError` raised by the `matmul_dag` data-layer function when both
-operands are stored in the `Dia` layout, and let its generic specialisation
-accept an `out` of any type instead of only `Dense`.
+operands are stored in the `Dia` layout.

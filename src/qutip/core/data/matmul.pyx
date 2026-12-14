@@ -24,7 +24,6 @@ from qutip.core.data.dia cimport Dia
 from qutip.core.data.tidyup cimport tidyup_dia
 from qutip.core.data cimport csr, dense, dia
 from qutip.core.data.add cimport iadd_dense, add_csr
-from qutip.core.data.add import iadd_data
 from qutip.core.data.mul cimport imul_dense
 from qutip.core.data.dense import OrderEfficiencyWarning
 
@@ -1077,16 +1076,8 @@ multiply.add_specialisations([
 ], _defer=True)
 
 
-cpdef Data matmul_dag_data(
-    Data left, Data right,
-    double complex scale=1, Data out=None
-):
-    cdef Data result = matmul(left, right.adjoint(), scale)
-    if out is None:
-        return result
-    if type(out) is Dense and type(result) is Dense:
-        return iadd_dense(out, result)
-    return iadd_data(out, result)
+cpdef Data matmul_dag_data(Data left, Data right, double complex scale=1):
+    return matmul(left, right.adjoint(), scale)
 
 
 matmul_dag = _Dispatcher(
