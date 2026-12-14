@@ -1,0 +1,1 @@
+Fix `expm` of CSR matrices returning wrong results when small or explicitly stored off-diagonal entries are present.
