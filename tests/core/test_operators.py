@@ -106,6 +106,15 @@ def test_diagonal_operators(oper_func, diag, offset, args):
     assert oper == qutip.Qobj(np.diag(diag, offset))
 
 
+@pytest.mark.parametrize("dtype", ["dia", "csr", "dense"])
+@pytest.mark.parametrize("oper_func", [qutip.destroy, qutip.create],
+                         ids=["destroy", "create"])
+def test_ladder_operators_single_level(oper_func, dtype):
+    # With only one basis state there is no state to lower or raise to,
+    # so the operator is the 1x1 zero matrix.
+    assert oper_func(1, dtype=dtype) == qutip.qzero(1)
+
+
 @pytest.mark.parametrize(['diagonals', 'expected'], [
     pytest.param([1, 1], True, id="unitary"),
     pytest.param([1j, -1j], True, id="unitary_phase"),
