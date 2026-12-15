@@ -467,6 +467,7 @@ def test_target_tol(improved_sampling):
                   options=options, target_tol=1e-6)
     assert res.stats['end_condition'] == 'ntraj reached'
 
+
 def test_target_tol_sign():
     # The relative part of target_tol follows the size of the expectation
     # value, not its sign.  An observable and its negative have the same
@@ -477,15 +478,20 @@ def test_target_tol_sign():
     state = qutip.basis(2, 0)
     options = {'map': 'serial'}
 
+    # Both runs replay the same trajectories, so a difference in the number
+    # needed can only come from the tolerance itself.
+    seed = np.random.SeedSequence()
+
     res = mcsolve(H, state, times, c_ops, e_ops=[qutip.sigmaz()], ntraj=2000,
-                  options=options, target_tol=(0.05, 0.5), seeds=11)
+                  options=options, target_tol=(0.05, 0.5), seeds=copy(seed))
     flipped = mcsolve(H, state, times, c_ops, e_ops=[-qutip.sigmaz()],
                       ntraj=2000, options=options, target_tol=(0.05, 0.5),
-                      seeds=11)
+                      seeds=copy(seed))
 
     assert res.stats['end_condition'] == 'target tolerance reached'
     assert flipped.stats['end_condition'] == 'target tolerance reached'
     assert res.num_trajectories == flipped.num_trajectories
+
 
 @pytest.mark.parametrize("improved_sampling", [True, False])
 @pytest.mark.parametrize("mixed_initial_state", [True, False])
