@@ -70,7 +70,9 @@ def bloch_redfield_tensor(
         and the corresponding bath spectra.
 
         a_op : :class:`qutip.Qobj`, :class:`qutip.QobjEvo`
-            The operator coupling to the environment. Must be hermitian.
+            The operator coupling to the environment.
+            Must be hermitian, except when spectra is a
+            :class:`.FermionicEnvironment`.
 
         spectra : :obj:`.Coefficient`, func, str, Environment
             The corresponding bath spectra.
@@ -213,7 +215,9 @@ def brterm(
         System Hamiltonian.
 
     a_op : :class:`qutip.Qobj`, :class:`qutip.QobjEvo`
-        The operator coupling to the environment. Expected to be hermitian.
+        The operator coupling to the environment. 
+        Expected be hermitian, except when spectra is a
+        :class:`.FermionicEnvironment`.
 
     spectra : :obj:`.Coefficient`, func, str, Environment
         The corresponding bath spectra.
