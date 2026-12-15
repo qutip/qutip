@@ -958,6 +958,7 @@ class TestUDEnvironment:
 
     @pytest.mark.parametrize("params", [
         {'gamma': 2.5, 'lam': .75, 'w0': 5, 'T': 1.5},
+        {'gamma': 3.0, 'lam': 1.0, 'w0': 1.0, 'T': 1.0},
     ])
     @pytest.mark.parametrize("tag", [None, "test"])
     def test_matsubara_approx(self, params, tag):
@@ -993,6 +994,11 @@ class TestUDEnvironment:
         for exp in approx_combine.exponents:
             delta_ref -= exp.coefficient / exp.exponent
         assert_allclose(delta, delta_ref, tol=1e-8)
+
+    def test_matsubara_critically_damped_raises(self):
+        env = UnderDampedEnvironment(T=1.0, lam=1.0, gamma=2.0, w0=1.0)
+        with pytest.raises(ValueError, match="critically damped"):
+            env.approximate("matsubara", Nk=2)
 
 
 @pytest.mark.parametrize("params", [
