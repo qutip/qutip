@@ -468,7 +468,7 @@ def test_target_tol(improved_sampling):
     assert res.stats['end_condition'] == 'ntraj reached'
 
 
-def test_target_tol_sign():
+def test_target_tol_sign(random_generator):
     # The relative part of target_tol follows the size of the expectation
     # value, not its sign.  An observable and its negative have the same
     # standard deviation, so they need the same number of trajectories.
