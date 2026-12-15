@@ -311,13 +311,18 @@ cdef class _BlochRedfieldElement(_BaseElement):
         return _MapElement(self, [f])
 
     def replace_arguments(self, args, cache=None):
+        dtype = {SPARSE: 'sparse', DENSE: 'dense', DATA: 'data'}[
+            self.tensortype
+        ]
         if cache is None:
             return _BlochRedfieldElement(
                 _EigenBasisTransform(QobjEvo(self.H.oper, args=args),
                                      type(self.H.oper) is CSR),
                 QobjEvo(self.a_op, args=args),
-                self.spectra,
-                self.sec_cutoff
+                self.spectra.replace_arguments(**args),
+                self.sec_cutoff,
+                self.eig_basis,
+                dtype,
             )
         H = None
         for old, new_ in cache:
@@ -330,7 +335,8 @@ cdef class _BlochRedfieldElement(_BaseElement):
                                      type(self.H.oper) is CSR)
         new_ = _BlochRedfieldElement(
             H, QobjEvo(self.a_op, args=args),
-            self.spectra.replace_arguments(**args), self.sec_cutoff
+            self.spectra.replace_arguments(**args), self.sec_cutoff,
+            self.eig_basis, dtype
         )
         cache.append((self, new_))
         cache.append((self.H, H))
@@ -606,14 +612,19 @@ cdef class _BlochRedfieldCrossElement(_BlochRedfieldElement):
         return out
 
     def replace_arguments(self, args, cache=None):
+        dtype = {SPARSE: 'sparse', DENSE: 'dense', DATA: 'data'}[
+            self.tensortype
+        ]
         if cache is None:
             return _BlochRedfieldCrossElement(
                 _EigenBasisTransform(QobjEvo(self.H.oper, args=args),
                                      type(self.H.oper) is CSR),
                 QobjEvo(self.a_op, args=args),
                 QobjEvo(self.b_op, args=args),
-                self.spectra,
-                self.sec_cutoff
+                self.spectra.replace_arguments(**args),
+                self.sec_cutoff,
+                self.eig_basis,
+                dtype,
             )
 
         H = None
@@ -627,7 +638,8 @@ cdef class _BlochRedfieldCrossElement(_BlochRedfieldElement):
                                      type(self.H.oper) is CSR)
         new_ = _BlochRedfieldCrossElement(
             H, QobjEvo(self.a_op, args=args), QobjEvo(self.b_op, args=args),
-            self.spectra.replace_arguments(**args), self.sec_cutoff
+            self.spectra.replace_arguments(**args), self.sec_cutoff,
+            self.eig_basis, dtype
         )
         cache.append((self, new_))
         cache.append((self.H, H))

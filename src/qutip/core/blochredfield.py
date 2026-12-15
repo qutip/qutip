@@ -153,7 +153,7 @@ def bloch_redfield_tensor(
             # Compressing the QobjEvo will lower the number of parts.
             R.compress()
         evec = H_transform.as_Qobj()
-        R = sprepost(evec, evec.dag()) @ R @ sprepost(evec.dag(), evec)
+        R = sprepost(evec.dag(), evec) @ R @ sprepost(evec, evec.dag())
         for (a_op, spectra) in a_ops:
             if isinstance(spectra, FermionicEnvironment):
                 R += brcrossterm(
@@ -422,6 +422,7 @@ def brcrossterm(
         ((isinstance(H, _EigenBasisTransform) and H.isconstant)
          or isinstance(H, Qobj))
         and isinstance(a_op, Qobj)
+        and isinstance(b_op, Qobj)
     ):
         R = R(0)
     return R if fock_basis else (R, Hdiag.as_Qobj())

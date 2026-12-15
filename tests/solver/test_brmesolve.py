@@ -391,3 +391,22 @@ def test_fermionic_environment(e1):
 
     resultME = qutip.mesolve(R, psi0, times, e_ops=[qutip.sigmaz()])
     np.testing.assert_allclose(resultBR_env.expect[0], resultME.expect[0])
+
+
+def test_brsolver_run_args_spectra():
+    tlist = np.linspace(0.0, 4.0, 11)
+    psi0 = qutip.basis(2, 1)
+    n_op = qutip.num(2)
+    H = 0.5 * qutip.sigmaz()
+
+    spec = qutip.coefficient(
+        lambda t, w=0, g=1.0: g * (w > 0), args={"w": 0, "g": 1.0}
+    )
+    solver = qutip.BRSolver(H, a_ops=[(qutip.sigmax(), spec)])
+    res = solver.run(psi0, tlist, e_ops=[n_op], args={"g": 2.0})
+
+    spec_ref = qutip.coefficient(
+        lambda t, w=0: 2.0 * (w > 0), args={"w": 0}
+    )
+    ref = brmesolve(H, psi0, tlist, a_ops=[(qutip.sigmax(), spec_ref)], e_ops=[n_op])
+    np.testing.assert_allclose(res.expect[0], ref.expect[0], atol=1e-10)
