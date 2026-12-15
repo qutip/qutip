@@ -480,7 +480,7 @@ def test_target_tol_sign():
 
     # Both runs replay the same trajectories, so a difference in the number
     # needed can only come from the tolerance itself.
-    seed = np.random.SeedSequence()
+    seed = random_generator.bit_generator.seed_seq
 
     res = mcsolve(H, state, times, c_ops, e_ops=[qutip.sigmaz()], ntraj=2000,
                   options=options, target_tol=(0.05, 0.5), seeds=copy(seed))
