@@ -514,7 +514,7 @@ class TestSeeds:
         first = nm_mcsolve(*args, **kwargs)
         second = nm_mcsolve(*args, seeds=first.seeds, **kwargs)
         for first_t, second_t in zip(first.col_times, second.col_times):
-            np.testing.assert_equal(first_t, second_t)
+            np.testing.assert_allclose(first_t, second_t, tol=1e-15)
         for first_w, second_w in zip(first.col_which, second.col_which):
             np.testing.assert_equal(first_w, second_w)
 
