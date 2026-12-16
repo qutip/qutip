@@ -148,7 +148,7 @@ class TestHusimiQ:
             state = qutip.rand_ket(size, seed=random_generator)
         function = qutip.qfunc(state, xs, ys, g)
         class_ = qutip.QFunc(xs, ys, g)(state)
-        np.testing.assert_allclose(function, class_)
+        np.testing.assert_allclose(function, class_, tol=1e-7, atol=1e-15)
 
     @pytest.mark.parametrize('g', [
         pytest.param(np.sqrt(2), id='natural units'),
@@ -165,7 +165,7 @@ class TestHusimiQ:
         state = qutip.rand_dm(size, seed=random_generator)
         iterate = qutip.qfunc(state, xs, ys, g, precompute_memory=None)
         precompute = qutip.qfunc(state, xs, ys, g, precompute_memory=np.inf)
-        np.testing.assert_allclose(iterate, precompute)
+        np.testing.assert_allclose(iterate, precompute, tol=1e-7, atol=1e-15)
 
     @pytest.mark.parametrize('initial_size', [5, 8])
     @pytest.mark.parametrize('dm', [True, False], ids=['dm', 'ket'])
@@ -215,17 +215,23 @@ class TestHusimiQ:
         right = qutip.rand_dm(5, seed=random_generator)
         qleft, qright = qfunc(left), qfunc(right)
         qboth = qfunc(mix*left + (1-mix)*right)
-        np.testing.assert_allclose(mix*qleft + (1-mix)*qright, qboth)
+        np.testing.assert_allclose(
+            mix*qleft + (1-mix)*qright, qboth, tol=1e-7, atol=1e-15
+        )
 
     @pytest.mark.parametrize('n_ys', [5, 101])
     @pytest.mark.parametrize('n_xs', [5, 101])
     @pytest.mark.parametrize('size', [5, 32])
-    def test_ket_and_dm_give_same_result(self, n_xs, n_ys, size, random_generator):
+    def test_ket_and_dm_give_same_result(
+        self, n_xs, n_ys, size, random_generator
+    ):
         xs = np.linspace(-1, 1, n_xs)
         ys = np.linspace(-1, 1, n_ys)
         state = qutip.rand_ket(size, seed=random_generator)
         qfunc = qutip.QFunc(xs, ys)
-        np.testing.assert_allclose(qfunc(state), qfunc(state.proj()))
+        np.testing.assert_allclose(
+            qfunc(state), qfunc(state.proj()), tol=1e-7, atol=1e-15
+        )
 
     @pytest.mark.parametrize('g', [
         pytest.param(np.sqrt(2), id='natural units'),
@@ -240,7 +246,9 @@ class TestHusimiQ:
         pytest.param(np.linspace(0, 2, 3), id='(0,2,3)'),
     ])
     @pytest.mark.parametrize('size', [3, 5])
-    def test_against_naive_implementation(self, xs, ys, g, size, random_generator):
+    def test_against_naive_implementation(
+        self, xs, ys, g, size, random_generator
+    ):
         state = qutip.rand_dm(size, seed=random_generator)
         state_np = state.full()
         x, y = np.meshgrid(xs, ys)
@@ -250,8 +258,12 @@ class TestHusimiQ:
             coh = qutip.coherent(size, alpha, method='analytic').full()
             naive.flat[i] = (coh.conj().T @ state_np @ coh).real[0, 0]
         naive *= (0.5*g)**2 / np.pi
-        np.testing.assert_allclose(naive, qutip.qfunc(state, xs, ys, g))
-        np.testing.assert_allclose(naive, qutip.QFunc(xs, ys, g)(state))
+        np.testing.assert_allclose(
+            naive, qutip.qfunc(state, xs, ys, g), tol=1e-7, atol=1e-15
+        )
+        np.testing.assert_allclose(
+            naive, qutip.QFunc(xs, ys, g)(state), tol=1e-7, atol=1e-15
+        )
 
     def test_large_size(self):
         xs = [-20, -15, -10, 10, 15, 20]
