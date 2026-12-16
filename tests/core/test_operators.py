@@ -215,13 +215,8 @@ def test_beam_splitter():
     a2 = qutip.tensor(qutip.qeye(N), qutip.destroy(N))
     B = qutip.beam_splitter(a1, a2, phi=0.2, theta=np.pi / 2, psi=0.3)
     assert B.isunitary
-    np.testing.assert_allclose(
-        (B.dag() @ B).full(), np.eye(N * N), atol=1e-12
-    )
     n_tot = a1.dag() @ a1 + a2.dag() @ a2
-    np.testing.assert_allclose(
-        (B @ n_tot - n_tot @ B).full(), np.zeros((N * N, N * N)), atol=1e-12
-    )
+    assert B @ n_tot == n_tot @ B
 
     # Hong-Ou-Mandel interference on |1, 1>
     B50 = qutip.beam_splitter(a1, a2)
@@ -256,6 +251,8 @@ def test_lossy_thermal_kraus_invalid():
         qutip.lossy_thermal_kraus(4, 1.1, 0.0)
     with pytest.raises(ValueError):
         qutip.lossy_thermal_kraus(4, 0.5, -0.2)
+    kraus = qutip.lossy_thermal_kraus(4, 0.8, 0.2, dtype="dense")
+    assert all(k.dtype is qutip.data.Dense for k in kraus)
 
 
 def test_displace():

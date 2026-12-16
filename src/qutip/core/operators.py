@@ -1089,6 +1089,8 @@ def lossy_thermal_kraus(
     N: int,
     eta: float,
     n_th: float = 0.0,
+    *,
+    dtype: LayerType = None,
 ) -> list[Qobj]:
     """Kraus operators for a single-mode bosonic lossy thermal channel.
 
@@ -1113,10 +1115,15 @@ def lossy_thermal_kraus(
     n_th : float, default: 0.0
         Mean thermal photon number of the environment (``>= 0``).
 
+    dtype : type or str, optional
+        Storage representation. Any data-layer known to ``qutip.data.to`` is
+        accepted.
+
     Returns
     -------
     kraus_ops : list of :class:`.Qobj`
-        List of Kraus operators ``K_{k, l} = B_k @ A_l``.
+        Non-zero Kraus operators ``K_{k, l} = B_k @ A_l`` ordered with outer
+        thermal-creation index ``k`` and inner loss index ``l``.
     """
     if not (0.0 <= eta <= 1.0):
         raise ValueError("Transmissivity eta must be in [0, 1].")
@@ -1125,9 +1132,9 @@ def lossy_thermal_kraus(
 
     G = 1.0 + (1.0 - eta) * n_th
     tau = eta / G
-    a = destroy(N)
-    diag_A = qdiags([tau ** (0.5 * m) for m in range(N)], 0)
-    a_pow = qeye(N)
+    a = destroy(N, dtype=dtype)
+    diag_A = qdiags([tau ** (0.5 * m) for m in range(N)], 0, dtype=dtype)
+    a_pow = qeye(N, dtype=dtype)
     A_ops = []
     for l in range(N):
         coeff = np.sqrt(((1.0 - tau) ** l) / math.factorial(l))
@@ -1136,11 +1143,11 @@ def lossy_thermal_kraus(
         a_pow = a_pow @ a
 
     if n_th == 0.0 or eta == 1.0:
-        B_ops = [qeye(N)]
+        B_ops = [qeye(N, dtype=dtype)]
     else:
-        diag_B = qdiags([G ** (-0.5 * m) for m in range(N)], 0)
+        diag_B = qdiags([G ** (-0.5 * m) for m in range(N)], 0, dtype=dtype)
         adag = a.dag()
-        adag_pow = qeye(N)
+        adag_pow = qeye(N, dtype=dtype)
         B_ops = []
         for k in range(N):
             coeff = np.sqrt((((G - 1.0) / G) ** k) / (G * math.factorial(k)))
