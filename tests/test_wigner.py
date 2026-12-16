@@ -148,7 +148,7 @@ class TestHusimiQ:
             state = qutip.rand_ket(size, seed=random_generator)
         function = qutip.qfunc(state, xs, ys, g)
         class_ = qutip.QFunc(xs, ys, g)(state)
-        np.testing.assert_allclose(function, class_, tol=1e-7, atol=1e-15)
+        np.testing.assert_allclose(function, class_, rtol=1e-7, atol=1e-15)
 
     @pytest.mark.parametrize('g', [
         pytest.param(np.sqrt(2), id='natural units'),
@@ -165,7 +165,7 @@ class TestHusimiQ:
         state = qutip.rand_dm(size, seed=random_generator)
         iterate = qutip.qfunc(state, xs, ys, g, precompute_memory=None)
         precompute = qutip.qfunc(state, xs, ys, g, precompute_memory=np.inf)
-        np.testing.assert_allclose(iterate, precompute, tol=1e-7, atol=1e-15)
+        np.testing.assert_allclose(iterate, precompute, rtol=1e-7, atol=1e-15)
 
     @pytest.mark.parametrize('initial_size', [5, 8])
     @pytest.mark.parametrize('dm', [True, False], ids=['dm', 'ket'])
@@ -216,7 +216,7 @@ class TestHusimiQ:
         qleft, qright = qfunc(left), qfunc(right)
         qboth = qfunc(mix*left + (1-mix)*right)
         np.testing.assert_allclose(
-            mix*qleft + (1-mix)*qright, qboth, tol=1e-7, atol=1e-15
+            mix*qleft + (1-mix)*qright, qboth, rtol=1e-7, atol=1e-15
         )
 
     @pytest.mark.parametrize('n_ys', [5, 101])
@@ -230,7 +230,7 @@ class TestHusimiQ:
         state = qutip.rand_ket(size, seed=random_generator)
         qfunc = qutip.QFunc(xs, ys)
         np.testing.assert_allclose(
-            qfunc(state), qfunc(state.proj()), tol=1e-7, atol=1e-15
+            qfunc(state), qfunc(state.proj()), rtol=1e-7, atol=1e-15
         )
 
     @pytest.mark.parametrize('g', [
@@ -259,10 +259,10 @@ class TestHusimiQ:
             naive.flat[i] = (coh.conj().T @ state_np @ coh).real[0, 0]
         naive *= (0.5*g)**2 / np.pi
         np.testing.assert_allclose(
-            naive, qutip.qfunc(state, xs, ys, g), tol=1e-7, atol=1e-15
+            naive, qutip.qfunc(state, xs, ys, g), rtol=1e-7, atol=1e-15
         )
         np.testing.assert_allclose(
-            naive, qutip.QFunc(xs, ys, g)(state), tol=1e-7, atol=1e-15
+            naive, qutip.QFunc(xs, ys, g)(state), rtol=1e-7, atol=1e-15
         )
 
     def test_large_size(self):

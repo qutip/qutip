@@ -387,13 +387,13 @@ def test_wiener(random_generator, num_noise, N_dW, dt):
     noise = Wiener(0, dt, random_generator, num_noise)
     noise._prepare(N_dW)
 
-    assert noise(0) == 0
+    np.testing.assert_equal(noise(0), 0)
     W_1 = noise(dt)
-    assert W_1 == noise(dt)
-    assert noise(10 * dt) == noise(10 * dt)
-    assert W_1 == noise(dt)
+    W_2 = noise(dt * 2)
+    np.testing.assert_allclose(W_1, noise(dt))
+    np.testing.assert_allclose(W_2, noise(2 * dt))
     assert W_1.shape == (num_noise,)
 
     dW = noise.dW(0, 100)
     assert dW.shape == (100, N_dW, num_noise)
-    np.testing.assert_allclose(np.std(dW, axis=0) ** 2 / dy, 1., rtol=0.5)
+    np.testing.assert_allclose(np.std(dW, axis=0) ** 2 / dt, 1., rtol=0.5)
