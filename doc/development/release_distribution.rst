@@ -249,9 +249,15 @@ Website
 
 This assumes that qutip.github.io has already been forked and familiarity with the website updating workflow.
 The documentation need not be updated for every patch release.
+More details can be found [in the repository](https://github.com/qutip/qutip.github.io).
 
 HTML File Updates
 -----------------
+
+- Edit ``release_info.yaml`` to change content on main page
+
+   * Update version, release date and corresponding links.
+     There should always be info about the latest release of ``qutip-4.X`` as well as ``qutip-5.X``.
 
 - Edit ``download.md``
 
@@ -259,12 +265,7 @@ HTML File Updates
     * The tar.gz and zip links need to have their micro release numbers updated in their filenames, labels and trackEvent javascript.
       These links should point to the "Source code" links that appeared when you made in the GitHub Releases section.
       They should look something like ``https://github.com/qutip/qutip/archive/refs/tags/v4.6.0.tar.gz``.
-    * For a minor or major release links to the last micro release of the previous version will need to be moved (copied) to the 'Previous releases' section.
-
-- Edit ``_includes/old_sidebar.html``
-
-    * Add the new version and release date. Only actively developed version should be listed. Micro replace the previous entry but the last major can be kept.
-    * Link to the installation instruction, documentation, source code and changelog should be updated.
+    * For a minor or major release, links to the last micro release of the previous version will need to be moved (copied) to the 'Previous releases' section.
 
 - Edit ``documentation.md``
 
