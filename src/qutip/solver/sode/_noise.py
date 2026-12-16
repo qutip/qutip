@@ -48,7 +48,8 @@ class Wiener:
         if idx >= self.noise.shape[0]:
             self._extend(idx + 1)
 
-        if self.idx_last_0 > idx:
+        # ``last_W`` holds the sum of ``noise[:idx_last_0]``.
+        if self.idx_last_0 > idx + 1:
             # Before last call, reseting
             self.idx_last_0 = 0
             self.last_W = np.zeros(self.shape[-1], dtype=float)
@@ -57,7 +58,9 @@ class Wiener:
             self.noise[self.idx_last_0:idx+1, 0, :], axis=0
         )
 
-        self.idx_last_0 = idx
+        # Store the first index not yet summed, so that calling again with
+        # the same ``t`` does not add ``noise[idx]`` a second time.
+        self.idx_last_0 = idx + 1
         return self.last_W
 
 

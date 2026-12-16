@@ -681,3 +681,18 @@ def test_smesolve_caches_isherm_for_operator_hamiltonian():
     sse_state = sse.run(basis(2, 1), [0, 0.05], ntraj=1).trajectories[0].states[-1]
     assert sse_state.isket
     assert sse_state._isherm is None
+
+
+def test_wiener_same_t_gives_same_value():
+    # Calling the Wiener process again at the same t must not add the
+    # increment for that step a second time.
+    dt = 0.01
+    wiener = Wiener(0, dt, np.random.default_rng(1), 2)
+    wiener._prepare(1)
+    first = wiener(0.03).copy()
+    for _ in range(5):
+        np.testing.assert_allclose(wiener(0.03), first)
+    # Moving forward and back again still gives the cumulative sums.
+    later = wiener(0.05).copy()
+    np.testing.assert_allclose(later, wiener.noise[:6, 0, :].sum(axis=0))
+    np.testing.assert_allclose(wiener(0.03), first)
