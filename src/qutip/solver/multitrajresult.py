@@ -333,7 +333,7 @@ class MultiTrajResult(_BaseResult):
             self.stats["end_condition"] = "ntraj reached"
             return 0
 
-        if self.num_trajectories <= 1:
+        if self.num_trajectories <= 10:
             return np.inf
         avg, avg2 = self._average_computer()
         target = np.array(

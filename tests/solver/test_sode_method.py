@@ -378,3 +378,22 @@ def test_explicit_methods_any_data_layer(method, kind, random_generator):
 
     assert type(csr) is _data.CSR
     assert _data.norm.l2(csr - dense) < 1e-10
+
+
+@pytest.mark.parametrize("num_noise", [1, 2])
+@pytest.mark.parametrize("N_dW", [1, 3])
+@pytest.mark.parametrize("dt", [0.01, 0.1, 1.])
+def test_wiener(random_generator, num_noise, N_dW, dt):
+    noise = Wiener(0, dt, random_generator, num_noise)
+    noise._prepare(N_dW)
+
+    assert noise(0) == 0
+    W_1 = noise(dt)
+    assert W_1 == noise(dt)
+    assert noise(10 * dt) == noise(10 * dt)
+    assert W_1 == noise(dt)
+    assert W_1.shape == (num_noise,)
+
+    dW = noise.dW(0, 100)
+    assert dW.shape == (100, N_dW, num_noise)
+    np.testing.assert_allclose(np.std(dW, axis=0) ** 2 / dy, 1., rtol=0.5)
