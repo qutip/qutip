@@ -21,9 +21,37 @@ defaults:
     shell: bash -l -e {0}
 
 jobs:
+  towncrier-check:
+    name: Verify Towncrier entry added
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Install Towncrier
+        run: |
+          python -m venv towncrier_check
+          source towncrier_check/bin/activate
+          python -m pip install towncrier
+
+      - name: Verify Towncrier entry added
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_BRANCH: ${{ github.base_ref }}
+        run: |
+          # Fetch the pull request' base branch so towncrier will be able to
+          # compare the current branch with the base branch.
+          # Source: https://github.com/actions/checkout/#fetch-all-branches.
+          git fetch --no-tags origin +refs/heads/${BASE_BRANCH}:refs/remotes/origin/${BASE_BRANCH}
+          source towncrier_check/bin/activate
+          towncrier check --compare-with origin/${BASE_BRANCH}
+          towncrier build --version "$(cat VERSION)" --draft
+
   cases:
     name: ${{ matrix.os }}, python${{ matrix.python-version }}, ${{ matrix.case-name }}
     runs-on: ${{ matrix.os }}
+    needs: towncrier-check
     env:
       MPLBACKEND: Agg  # Explicitly define matplotlib backend for Windows tests
     strategy:
@@ -122,7 +150,7 @@ jobs:
           - case-name: macos - Python 3.14
             os: macos-latest
             python-version: "3.14"
-            qutip-optional: "[graphics,runtime_compilation,ipython,extras]"
+            qutip-optional: "[graphics,runtime_compilation,ipython,extras,semidefinite]"
             pytest-extra-options: "-W ignore:Matrix:scipy.linalg._misc.LinAlgWarning"
 
           - case-name: macos - old setup
@@ -341,6 +369,7 @@ jobs:
   pyodide:
     name: Pyodide, ${{ matrix.build }}
     runs-on: ubuntu-latest
+    needs: towncrier-check
     timeout-minutes: 90
     strategy:
       fail-fast: false
@@ -356,32 +385,6 @@ jobs:
           CIBW_TEST_SOURCES: tests pyproject.toml
           CIBW_TEST_COMMAND: python -m pytest --color=yes tests
 
-  towncrier-check:
-    name: Verify Towncrier entry added
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - name: Install Towncrier
-        run: |
-          python -m venv towncrier_check
-          source towncrier_check/bin/activate
-          python -m pip install towncrier
-
-      - name: Verify Towncrier entry added
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_BRANCH: ${{ github.base_ref }}
-        run: |
-          # Fetch the pull request' base branch so towncrier will be able to
-          # compare the current branch with the base branch.
-          # Source: https://github.com/actions/checkout/#fetch-all-branches.
-          git fetch --no-tags origin +refs/heads/${BASE_BRANCH}:refs/remotes/origin/${BASE_BRANCH}
-          source towncrier_check/bin/activate
-          towncrier check --compare-with origin/${BASE_BRANCH}
-          towncrier build --version "$(cat VERSION)" --draft
 
   finalise:
     name: Finalise coverage reporting

@@ -720,6 +720,11 @@ def test_QobjEigenStatesOutputType(random_generator):
            np.hstack([vec.full() for vec in kets]), dims=[5, 5]) == oper
 
 
+def test_QobjEigenStatesBadOutputType():
+    with pytest.raises(ValueError, match="output_type"):
+        qutip.sigmaz().eigenstates(output_type='ket')
+
+
 def test_QobjExpm(random_generator):
     "qutip.Qobj expm (dense)"
     data = _random_not_singular(15, random_generator)

@@ -1,1 +1,0 @@
-Allow `coefficient * number` operations

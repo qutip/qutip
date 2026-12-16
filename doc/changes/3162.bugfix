@@ -1,0 +1,2 @@
+Fix a `TypeError` raised by the `matmul_dag` data-layer function when both
+operands are stored in the `Dia` layout.

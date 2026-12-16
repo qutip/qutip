@@ -22,10 +22,10 @@ __all__ = [
 def expm_csr(matrix: CSR) -> CSR:
     if matrix.shape[0] != matrix.shape[1]:
         raise ValueError("can only exponentiate square matrix")
-    if isdiag_csr(matrix):
-        matrix_sci = matrix.as_scipy()
-        data = np.ones(matrix.shape[0], dtype=np.complex128)
-        data[matrix_sci.indices] += np.expm1(matrix_sci.data)
+    # Only take the shortcut when the off-diagonal entries are exactly zero:
+    # even a tiny one can have a non-negligible effect on the exponential.
+    if isdiag_csr(matrix, tol=0):
+        data = np.exp(matrix.as_scipy().diagonal())
         return CSR(
             (
                 data,

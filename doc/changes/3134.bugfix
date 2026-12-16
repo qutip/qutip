@@ -1,0 +1,1 @@
+Stop ``n_thermal`` raising an overflow warning at low temperature, where the result, 0, is already correct.

@@ -1,1 +1,0 @@
-Fix building wheels error for Windows: enforce activating Visual Studio Environment in order to the MSVC compiler to be detected.

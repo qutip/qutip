@@ -1,1 +1,0 @@
-Fixed `logarithmic_negativity` giving wrong results for any `g` other than the default `sqrt(2)`. Only the covariance blocks were rescaled by `g**2 / 2` while `det(V)` used the unscaled matrix; the whole matrix is now rescaled first.

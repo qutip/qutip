@@ -1076,11 +1076,8 @@ multiply.add_specialisations([
 ], _defer=True)
 
 
-cpdef Data matmul_dag_data(
-    Data left, Data right,
-    double complex scale=1, Dense out=None
-):
-    return matmul(left, right.adjoint(), scale, out)
+cpdef Data matmul_dag_data(Data left, Data right, double complex scale=1):
+    return matmul(left, right.adjoint(), scale)
 
 
 matmul_dag = _Dispatcher(

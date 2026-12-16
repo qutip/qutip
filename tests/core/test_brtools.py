@@ -139,9 +139,10 @@ def test_eigen_transform_super_ops():
 @pytest.mark.parametrize('func',
                          [_br_term_dense, _br_term_sparse, _br_term_data],
                          ids=['dense', 'sparse', 'matrix'])
-def test_br_term_linbblad_comp(func):
+@pytest.mark.parametrize('imag_coeff', [1, 1j], ids=['real', 'complex'])
+def test_br_term_linbblad_comp(func, imag_coeff):
     N = 5
-    a = qutip.destroy(N) + qutip.destroy(N)**2 / 2
+    a = qutip.destroy(N) + imag_coeff * qutip.destroy(N)**2 / 2
     A_op = a + a.dag()
     H = qutip.num(N)
     diag = H.eigenenergies()
@@ -150,6 +151,19 @@ def test_br_term_linbblad_comp(func):
     computation = func(A_op.data, spectrum, skew, 1.5).to_array()
     lindblad = qutip.lindblad_dissipator(a).full()
     np.testing.assert_allclose(computation, lindblad, rtol=1e-14, atol=1e-14)
+
+
+@pytest.mark.parametrize('method', ['dense', 'sparse', 'matrix'])
+def test_bloch_redfield_tensor_complex_hermitian(method):
+    H = qutip.sigmaz() + 0.3 * qutip.sigmax()
+    A = qutip.sigmax() + qutip.sigmay()
+    gamma = 0.5
+    R = bloch_redfield_tensor(
+        H, [(A, lambda w: gamma)], sec_cutoff=-1,
+        fock_basis=True, br_computation_method=method,
+    )
+    expected = qutip.liouvillian(H, [np.sqrt(gamma) * A])
+    np.testing.assert_allclose(R.full(), expected.full(), rtol=1e-14, atol=1e-14)
 
 
 @pytest.mark.parametrize('cutoff', [0, 0.1, 1, 3, np.inf])
@@ -274,6 +288,24 @@ def test_brcrossterm_comp(cutoff):
     expected = _br_cterm_sparse(
         a.data, a.dag().data, spectrum, skew, cutoff
     ).to_array()
+    np.testing.assert_allclose(computed, expected, rtol=1e-14, atol=1e-14)
+
+
+@pytest.mark.parametrize(
+    'func',
+    [_br_cterm_dense, _br_cterm_data, _br_cterm_sparse],
+    ids=['dense', 'matrix', 'sparse']
+)
+def test_brcrossterm_complex_lindblad(func):
+    N = 4
+    phase = qutip.qdiags([1, np.exp(1j * 0.7), np.exp(1j * 1.9), 1], 0)
+    a = phase @ qutip.destroy(N) @ phase.dag() + 0.3 * qutip.qeye(N)
+    H = qutip.num(N)
+    diag = H.eigenenergies()
+    skew = np.einsum('i,j->ji', np.ones(N), diag) - diag * np.ones((N, N))
+    spectrum = np.ones_like(skew) * 0.5
+    computed = func(a.data, a.dag().data, spectrum, skew, np.inf).to_array()
+    expected = qutip.lindblad_dissipator(np.sqrt(0.5) * a).full()
     np.testing.assert_allclose(computed, expected, rtol=1e-14, atol=1e-14)
 
 
@@ -410,3 +442,78 @@ def test_bloch_redfield_tensor_spectral_callable():
     )
     assert isinstance(R_eigs, qutip.Qobj)
     assert isinstance(evecs, qutip.Qobj)
+
+
+def test_brcrossterm_time_dependent_b_op_and_arguments():
+    H = 0.5 * qutip.sigmaz() + 0.2 * qutip.sigmax()
+    a_op = qutip.destroy(2)
+    b_op = qutip.QobjEvo([a_op.dag(), lambda t: np.cos(t) + 2.0])
+    spec = qutip.coefficient(
+        lambda t, w=0, g=1.0: g * (w >= 0), args={'w': 0, 'g': 1.0}
+    )
+
+    R_fock = brcrossterm(H, a_op, b_op, spec, fock_basis=True)
+    assert isinstance(R_fock, qutip.QobjEvo)
+
+    state = qutip.operator_to_vector(
+        qutip.ket2dm((qutip.basis(2, 0) + 1j * qutip.basis(2, 1)).unit())
+    )
+    for t in [0.0, 0.7]:
+        R_static = brcrossterm(H, a_op, b_op(t), spec, fock_basis=True)
+        np.testing.assert_allclose(
+            (R_fock(t) @ state).full(),
+            (R_static @ state).full(),
+            rtol=1e-13,
+            atol=1e-13,
+        )
+
+    H_td = qutip.QobjEvo([H, '1'])
+    R_eig, _ = brcrossterm(
+        H_td, a_op, a_op.dag(), spec,
+        fock_basis=False, br_computation_method='dense'
+    )
+    R_eig.arguments({'g': 2.0})
+
+    R_ref, _ = brcrossterm(
+        H_td, a_op, a_op.dag(),
+        qutip.coefficient(
+            lambda t, w=0, g=2.0: g * (w >= 0), args={'w': 0, 'g': 2.0}
+        ),
+        fock_basis=False, br_computation_method='dense'
+    )
+    np.testing.assert_allclose(
+        R_eig(0.3).full(), R_ref(0.3).full(), rtol=1e-13, atol=1e-13
+    )
+    np.testing.assert_allclose(
+        R_eig.matmul_data(0.3, state.data).to_array(),
+        (R_ref(0.3) @ state).full(),
+        rtol=1e-13,
+        atol=1e-13,
+    )
+
+
+@pytest.mark.parametrize('fermionic', [False, True])
+def test_bloch_redfield_tensor_complex_hamiltonian_basis(fermionic):
+    H = 0.7 * qutip.sigmax() + 0.5 * qutip.sigmay() + 0.4 * qutip.sigmaz()
+    c_ops = [0.2 * qutip.sigmam()]
+    if fermionic:
+        env = qutip.LorentzianEnvironment(T=0.5, mu=0.1, gamma=0.05, W=5.0)
+        a_ops = [(qutip.destroy(2), env)]
+    else:
+        a_ops = [(qutip.sigmax(), lambda w: 0.2 if w >= 0 else 0.05)]
+
+    R_fock = bloch_redfield_tensor(H, a_ops, c_ops=c_ops, fock_basis=True)
+    R_eigs, evecs = bloch_redfield_tensor(
+        H, a_ops, c_ops=c_ops, fock_basis=False
+    )
+
+    state = qutip.operator_to_vector(
+        qutip.ket2dm((qutip.basis(2, 0) + 1j * qutip.basis(2, 1)).unit())
+    )
+    fock_computed = R_fock @ state
+    eig_computed = qutip.sprepost(evecs, evecs.dag()) @ (
+        R_eigs @ qutip.sprepost(evecs.dag(), evecs) @ state
+    )
+    np.testing.assert_allclose(
+        fock_computed.full(), eig_computed.full(), rtol=1e-13, atol=1e-13
+    )
