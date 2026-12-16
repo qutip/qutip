@@ -131,7 +131,7 @@ class UDReference:
         def coth(x):
             return 1 / np.tanh(x)
 
-        Om = np.sqrt(self.w0**2 - (self.gamma / 2)**2)
+        Om = np.sqrt(complex(self.w0**2 - (self.gamma / 2)**2))
         Gamma = self.gamma / 2
         beta = 1 / self.T
 
@@ -166,6 +166,10 @@ class UDReference:
         return result
 
     def _cf_zeroT(self, t, eps=1e-3):
+        if self.w0 <= self.gamma / 2:
+            # The Wick-rotated contour hits poles on the imaginary axis when
+            # w0 <= gamma / 2, so integrate along the real axis instead.
+            return self._cf_by_integral(t, eps=eps)
         Om = np.sqrt(self.w0**2 - (self.gamma / 2)**2)
         Gamma = self.gamma / 2
 
@@ -926,6 +930,10 @@ class TestUDEnvironment:
                      id='finite T'),
         pytest.param({'gamma': 2.5, 'lam': .75, 'w0': 5, 'T': 0},
                      id='zero T'),
+        pytest.param({'gamma': 3.0, 'lam': 1.0, 'w0': 1.0, 'T': 1.0},
+                     id='overdamped finite T'),
+        pytest.param({'gamma': 3.0, 'lam': 1.0, 'w0': 1.0, 'T': 0},
+                     id='overdamped zero T'),
     ])
     def test_matches_reference(self, params):
         ref = UDReference(**params)
@@ -937,6 +945,7 @@ class TestUDEnvironment:
 
     @pytest.mark.parametrize("params", [
         {'gamma': 2.5, 'lam': .75, 'w0': 5, 'T': 0},
+        {'gamma': 3.0, 'lam': 1.0, 'w0': 1.0, 'T': 0},
     ])
     def test_zero_temperature(self, params):
         # Attempting a Matsubara expansion at T=0 should raise a warning
