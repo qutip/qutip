@@ -78,6 +78,8 @@ shape = [4, 4], type = oper, isHerm = True
             args = tuple(args[0])
         except TypeError:
             raise TypeError("requires Qobj or QobjEvo operands") from None
+        if not args:
+            raise TypeError("Requires at least one input argument")
     if not all(isinstance(q, (Qobj, QobjEvo)) for q in args):
         raise TypeError("requires Qobj or QobjEvo operands")
     if any(isinstance(q, QobjEvo) for q in args):
@@ -142,8 +144,10 @@ def super_tensor(*args: Qobj | QobjEvo) -> Qobj | QobjEvo:
     obj : qobj
         A composite quantum object.
     """
-    if isinstance(args[0], list):
+    if args and isinstance(args[0], list):
         args = args[0]
+    if not args:
+        raise TypeError("Requires at least one input argument")
 
     # Check if we're tensoring vectors or superoperators.
     if all(arg.issuper for arg in args):
