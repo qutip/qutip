@@ -398,37 +398,20 @@ class Dysolve:
         Sns = self._compute_Sns(dt)
 
         N = len(self._eigenenergies)
-        num_omega = len(self.perturbations[1])
-
-        subpropagator = np.zeros((N, N), dtype=np.complex128)
-        subpropagator += Sns[0]
-
-        ws_vec = self.perturbations[1]
-        ws = np.zeros((N, N))
+        weights = np.exp(1j * np.asarray(self.perturbations[1]) * current_time)
         if self.td:
-            envelopes = np.array([
+            weights = weights * np.array([
                 coeff(current_time + dt / 2)
                 for coeff in self.perturbations[2]
             ])
 
+        subpropagator = Sns[0].astype(np.complex128)
+        products = np.ones(1)
         for n in range(1, self.options["order"] + 1):
-            ws = np.add.outer(ws_vec, ws)
-            Sns_n = Sns[n]
-            if self.td:
-                envelope_args = []
-                for i in range(n):
-                    envelope_args.extend((envelopes, [i]))
-                Sns_n = np.einsum(
-                    Sns_n,
-                    np.arange(n + 2),
-                    *envelope_args,
-                    np.arange(n + 2),
-                )
+            products = np.outer(weights, products).ravel()
             subpropagator += (
-                (Sns_n * np.exp(1j * ws * current_time))
-                .reshape((-1, N, N))
-                .sum(axis=0)
-            )
+                products @ Sns[n].reshape(-1, N * N)
+            ).reshape(N, N)
 
         return subpropagator
 
