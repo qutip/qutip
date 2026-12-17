@@ -66,3 +66,27 @@ def test_progressbar_has_print(pbar, capsys):
     bar.finished()
     out, err = capsys.readouterr()
     assert out + err != ""
+
+
+def test_enhanced_progressbar_writes_complete_updates(monkeypatch):
+    writes = []
+    monkeypatch.setattr("sys.stdout.write", writes.append)
+    bar = progress_bars["enhanced"](2)
+    bar.update()
+    bar.update()
+    assert len(writes) == 2
+    for update, percent in zip(writes, ["50%", "100%"]):
+        assert update.startswith("\r")
+        assert percent in update
+
+
+def test_enhanced_progressbar_clears_last_update(capsys):
+    bar = progress_bars["enhanced"](2)
+    bar.update()
+    update = capsys.readouterr().out
+    bar.finished()
+    final = capsys.readouterr().out
+    assert final.startswith("\r")
+    assert final.strip().startswith("Total run time:")
+    assert final.endswith("\n")
+    assert len(final.rstrip("\n")) >= len(update)

@@ -1,0 +1,2 @@
+Prevent stale progress text from remaining on screen when
+``EnhancedTextProgressBar`` prints the total run time.
