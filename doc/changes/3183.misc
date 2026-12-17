@@ -1,0 +1,2 @@
+target_tol options for multi trajectory solver run a minimum of 10 trajectories.
+Fix bug in `Wiener.__call__`.

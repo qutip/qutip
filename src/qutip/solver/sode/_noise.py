@@ -54,7 +54,7 @@ class Wiener:
             self.last_W = np.zeros(self.shape[-1], dtype=float)
 
         self.last_W = self.last_W + np.sum(
-            self.noise[self.idx_last_0:idx+1, 0, :], axis=0
+            self.noise[self.idx_last_0:idx, 0, :], axis=0
         )
 
         self.idx_last_0 = idx

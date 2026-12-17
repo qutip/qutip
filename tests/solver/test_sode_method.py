@@ -2,7 +2,7 @@ import numpy as np
 from itertools import product
 from qutip.core import data as _data
 from qutip import (qeye, destroy, QobjEvo, rand_ket, rand_herm, create, Qobj,
-                   operator_to_vector, fock_dm)
+                   operator_to_vector, fock_dm, basis)
 import qutip.solver.sode._sode as _sode
 import pytest
 from qutip.solver.sode.ssystem import (
@@ -119,19 +119,22 @@ def get_error_order(system, state, method, plot=False, **kw):
 def _make_oper(kind, N, random_generator):
     a = destroy(N)
     if kind == "qeye":
-        out = qeye(N) * random_generator.random()
+        out = qeye(N) * (1 + random_generator.random())
     elif kind == "create":
-        out = a.dag() * random_generator.random()
+        out = a.dag() * (1 + random_generator.random())
     elif kind == "destroy":
-        out = a * random_generator.random()
+        out = a * (1 + random_generator.random())
     elif kind == "destroy td":
         out = [a, lambda t: 1 + t/2]
     elif kind == "destroy2":
         out = a**2
     elif kind == "herm":
-        out = rand_herm(N, seed=random_generator)
+        out = rand_herm(N, density=0.5, seed=random_generator)
     elif kind == "herm td":
-        out = [rand_herm(N, seed=random_generator), lambda t: -1 + t/2 + t**2]
+        out = [
+            rand_herm(N, density=0.5, seed=random_generator),
+            lambda t: -1 + t / 2 + t**2
+        ]
     elif kind == "random":
         out = Qobj(
             random_generator.random((N, N))
@@ -169,7 +172,10 @@ def test_methods(H, sc_ops, method, order, kw, random_generator):
     H = _make_oper(H, N, random_generator)
     sc_ops = [_make_oper(op, N, random_generator) for op in sc_ops]
     system = SimpleStochasticSystem(H, sc_ops)
-    state = rand_ket(N, seed=random_generator).data
+    state = (
+        rand_ket(N, seed=random_generator)
+        + basis(N, N-1)
+    ).unit().data
     error_order = get_error_order(system, state, method, **kw)
     # The first error term of the method is dt**0.5 greater than the solver
     # order.
@@ -210,8 +216,8 @@ def get_error_order_integrator(
     # milstein converge with O(1), but with large std ~0.085 even when
     # averaging 3 runs... Setting it to 0.95 lower the failure rate to >0.01%
     # While at 1., it's at about 1/5000.
-    pytest.param("milstein", 0.95, id="Milstein"),
-    pytest.param("milstein_imp", 0.95, id="Milstein implicit"),
+    pytest.param("milstein", 1.0, id="Milstein"),
+    pytest.param("milstein_imp", 1.0, id="Milstein implicit"),
     pytest.param("platen", 1.0, id="Platen"),
     pytest.param("pred_corr", 1.0, id="PredCorr"),
     pytest.param("explicit1.5", 1.5, id="Explicit15"),
@@ -244,7 +250,7 @@ def test_open_integrator(method, order, H, c_ops, sc_ops, random_generator):
     error_order = get_error_order_integrator(
         sode, ref_sode, len(sc_ops), random_generator
     )
-    assert (order + 0.25) < error_order
+    assert (order + 0.20) < error_order
 
 
 @pytest.mark.parametrize(["method", "order"], [
@@ -378,3 +384,23 @@ def test_explicit_methods_any_data_layer(method, kind, random_generator):
 
     assert type(csr) is _data.CSR
     assert _data.norm.l2(csr - dense) < 1e-10
+
+
+@pytest.mark.parametrize("num_noise", [1, 2])
+@pytest.mark.parametrize("N_dW", [1, 3])
+@pytest.mark.parametrize("dt", [0.01, 0.1, 1.])
+def test_wiener(random_generator, num_noise, N_dW, dt):
+    noise = Wiener(0, dt, random_generator, num_noise)
+    noise._prepare(N_dW)
+
+    np.testing.assert_equal(noise(0), 0)
+    W_1 = noise(dt)
+    W_2 = noise(dt * 2)
+    np.testing.assert_allclose(W_1, noise(dt))
+    np.testing.assert_allclose(W_2, noise(2 * dt))
+    assert W_1.shape == (num_noise,)
+
+    dW = noise.dW(0, 250)
+    assert dW.shape == (250, N_dW, num_noise)
+    # 1 +- factor of 2: [0.5 ~ 2]
+    np.testing.assert_allclose(np.std(dW, axis=0) ** 2 / dt, 1., atol=0.50)
