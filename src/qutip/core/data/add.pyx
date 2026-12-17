@@ -242,6 +242,9 @@ cpdef Dia add_dia(Dia left, Dia right, double complex scale=1):
     cdef Dia out = dia.empty(left.shape[0], left.shape[1], left.num_diag + right.num_diag)
     cdef int length, size=left.shape[1]
 
+    if scale == 0.:
+        return left.copy()
+
     ptr_out = out.data
     ptr_left = left.data
     ptr_right = right.data
