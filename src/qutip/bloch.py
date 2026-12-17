@@ -320,6 +320,7 @@ class Bloch:
         self.vector_color = []
         self.vector_kwargs = []
         self.point_color = None
+        self._inner_point_color = []
         self._lines = []
         self._arcs = []
 
