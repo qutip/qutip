@@ -748,3 +748,88 @@ def test_mcsolve_unnormalized_mixed_state(
         state.tr() == pytest.approx(expected_trace)
         for state in result.states
     )
+
+
+def test_mcsolve_krylov_matches_vern7():
+    N = 10
+    a = qutip.destroy(N)
+    H = a.dag() * a + 0.3 * (a + a.dag()) + 0.05 * (a.dag() ** 2 * a ** 2)
+    c_ops = [np.sqrt(0.2) * a]
+    psi0 = qutip.basis(N, 4)
+    tlist = np.linspace(0, 3, 16)
+
+    res_vern = mcsolve(
+        H, psi0, tlist, c_ops=c_ops, e_ops=[a.dag() * a],
+        ntraj=100, seeds=1, options={"map": "serial", "progress_bar": False},
+    )
+    res_krylov = mcsolve(
+        H, psi0, tlist, c_ops=c_ops, e_ops=[a.dag() * a],
+        ntraj=100, seeds=1,
+        options={
+            "method": "krylov",
+            "krylov_dim": 10,
+            "map": "serial",
+            "progress_bar": False,
+        },
+    )
+    assert any(len(times) > 0 for times in res_krylov.col_times)
+    assert np.allclose(res_krylov.expect[0], res_vern.expect[0], atol=1e-4)
+
+
+def test_krylov_mcstep_multi_window_and_backstep(monkeypatch):
+    from qutip.solver.integrator.krylov import IntegratorKrylov
+    from qutip.solver.integrator import IntegratorException
+
+    N = 8
+    a = qutip.destroy(N)
+    H = a.dag() * a + 0.2 * (a + a.dag())
+    c_ops = [np.sqrt(0.1) * a]
+    solver = qutip.MCSolver(
+        H, c_ops, options={"method": "krylov", "krylov_dim": 4, "max_step": 0.2}
+    )
+    integrator = IntegratorKrylov(solver, solver.options)
+    psi0 = qutip.basis(N, 2).data
+    integrator.set_state(0.0, psi0)
+    w = integrator._max_step
+    assert 0 < w <= 0.2
+
+    calls = 0
+    orig_set_state = integrator.set_state
+
+    def counting_set_state(t, state):
+        nonlocal calls
+        calls += 1
+        return orig_set_state(t, state)
+
+    monkeypatch.setattr(integrator, "set_state", counting_set_state)
+
+    # Asking past window_end returns window_end without rebuilding the basis.
+    t1, _ = integrator.mcstep(0.5)
+    assert t1 == pytest.approx(w)
+    assert calls == 0
+
+    # Backstepping inside [0.0, w] does not rebuild the Krylov basis.
+    t_back, _ = integrator.mcstep(0.5 * w)
+    assert t_back == pytest.approx(0.5 * w)
+    assert calls == 0
+    assert integrator.get_state()[0] == pytest.approx(0.5 * w)
+
+    # Stepping past window_end once _t_cur == window_end advances the basis.
+    t_end, _ = integrator.mcstep(w)
+    assert t_end == pytest.approx(w)
+    assert calls == 0
+    t2, _ = integrator.mcstep(0.5)
+    assert t2 == pytest.approx(w + integrator._max_step)
+    assert calls == 1
+
+    with pytest.raises(IntegratorException):
+        integrator.mcstep(0.5 * w)
+
+
+def test_mcsolve_krylov_rejects_time_dependent():
+    H = [qutip.sigmaz(), [qutip.sigmax(), "cos(t)"]]
+    with pytest.raises(TypeError, match="constant systems"):
+        mcsolve(
+            H, qutip.basis(2, 0), [0, 1], [qutip.sigmam()],
+            ntraj=1, options={"method": "krylov", "krylov_dim": 2},
+        )

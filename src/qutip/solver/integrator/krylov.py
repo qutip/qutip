@@ -4,6 +4,7 @@ from qutip.core.cy.lindblad_matrix_form import LindbladMatrixForm
 from ..integrator import IntegratorException, Integrator
 from ..sesolve import SESolver
 from ..mesolve import MESolver
+from ..mcsolve import MCSolver
 
 
 __all__ = ["IntegratorKrylov"]
@@ -34,6 +35,8 @@ class IntegratorKrylov(Integrator):
     def __init__(self, system, options: dict):
         self._is_set = False
         self._back = (np.inf, None)
+        self._t_cur = 0.0
+        self._psi_cur = None
         self._options = self.integrator_options.copy()
         self.options = options
 
@@ -48,13 +51,14 @@ class IntegratorKrylov(Integrator):
         if isinstance(system, _data.Data):
             # Integrator used directly with the constant generator matrix
             trhs, self._matrix_form = system, False
-        elif not system.rhs.isconstant:
-            raise TypeError(
-                "The integration method krylov only support constant systems."
-            )
         else:
+            rhs = system.rhs() if isinstance(system, MCSolver) else system.rhs
+            if not rhs.isconstant:
+                raise TypeError(
+                    "The integration method krylov only support constant systems."
+                )
             self._matrix_form = system.options.get("matrix_form", False)
-            trhs = system.rhs if self._matrix_form else system.rhs(0).data
+            trhs = rhs if self._matrix_form else rhs(0).data
  
         if self._matrix_form:
             # Krylov basis elements are not Hermitian, so we cannot assume
@@ -301,6 +305,8 @@ class IntegratorKrylov(Integrator):
 
     def set_state(self, t: float, state0: _data.Data):
         self._t_0 = t
+        self._t_cur = t
+        self._psi_cur = state0
         self._state_shape = state0.shape
 
         krylov_tridiag, krylov_basis = self._algorithm(state0)
@@ -322,7 +328,9 @@ class IntegratorKrylov(Integrator):
             self._max_step = self._compute_max_step(krylov_tridiag)
 
     def get_state(self, copy=True) -> tuple[float, _data.Data]:
-        return self._t_0, self._compute_psi(0, *self._krylov_state)
+        if self._psi_cur is None:
+            return self._t_0, self._compute_psi(0, *self._krylov_state)
+        return self._t_cur, self._psi_cur.copy() if copy else self._psi_cur
 
     def integrate(
         self, t: float, copy: bool = True
@@ -343,7 +351,31 @@ class IntegratorKrylov(Integrator):
             self.set_state(self._t_0 + self._max_step, new_psi)
 
         delta_t = t - self._t_0
-        return t, self._compute_psi(delta_t, *self._krylov_state)
+        psi = self._compute_psi(delta_t, *self._krylov_state)
+        self._t_cur = t
+        self._psi_cur = psi
+        return t, psi.copy() if copy else psi
+
+    def mcstep(
+        self, t: float, copy: bool = True
+    ) -> tuple[float, _data.Data]:
+        if t < self._t_0:
+            raise IntegratorException(
+                "`t` is outside the integration range: "
+                f"{self._t_0}..{self._t_cur}."
+            )
+        window_end = self._t_0 + self._max_step
+        if t > window_end:
+            if self._t_cur >= window_end:
+                self.set_state(self._t_cur, self._psi_cur)
+                window_end = self._t_0 + self._max_step
+            if t > window_end:
+                t = window_end
+
+        psi = self._compute_psi(t - self._t_0, *self._krylov_state)
+        self._t_cur = t
+        self._psi_cur = psi
+        return t, psi.copy() if copy else psi
 
     @property
     def options(self) -> dict:
@@ -389,3 +421,4 @@ class IntegratorKrylov(Integrator):
 
 SESolver.add_integrator(IntegratorKrylov, 'krylov')
 MESolver.add_integrator(IntegratorKrylov, 'krylov')
+MCSolver.add_integrator(IntegratorKrylov, 'krylov')
