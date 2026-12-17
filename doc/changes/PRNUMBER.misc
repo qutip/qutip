@@ -1,0 +1,1 @@
+Speed up ``Dysolve``: the phase and envelope of each term are computed once per step instead of once per matrix element.
