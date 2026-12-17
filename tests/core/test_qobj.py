@@ -1040,6 +1040,13 @@ def test_isherm_skew(random_generator):
     assert_hermicity(qutip.tensor(iH, iH), True)
 
 
+@pytest.mark.parametrize("function", [qutip.tensor, qutip.super_tensor])
+@pytest.mark.parametrize("args", [(), ([],)], ids=["no_args", "empty_list"])
+def test_tensor_no_operands(function, args):
+    with pytest.raises(TypeError, match="at least one input argument"):
+        function(*args)
+
+
 def test_super_tensor_operket(random_generator):
     """
     Tensor: Checks that super_tensor respects states.

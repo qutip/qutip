@@ -1,0 +1,1 @@
+Raise a clear TypeError when tensor or super_tensor is called with no operands or an empty list.
