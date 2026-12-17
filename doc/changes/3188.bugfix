@@ -1,0 +1,1 @@
+Fix `HarmonicOscillatorWaveFunction` and `HarmonicOscillatorProbabilityFunction` for `omega != 1`: the position is now scaled by `sqrt(omega)`, so the width is correct and the result is normalized.
