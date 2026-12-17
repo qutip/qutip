@@ -2,7 +2,7 @@ import numpy as np
 from itertools import product
 from qutip.core import data as _data
 from qutip import (qeye, destroy, QobjEvo, rand_ket, rand_herm, create, Qobj,
-                   operator_to_vector, fock_dm)
+                   operator_to_vector, fock_dm, basis)
 import qutip.solver.sode._sode as _sode
 import pytest
 from qutip.solver.sode.ssystem import (
@@ -119,19 +119,22 @@ def get_error_order(system, state, method, plot=False, **kw):
 def _make_oper(kind, N, random_generator):
     a = destroy(N)
     if kind == "qeye":
-        out = qeye(N) * random_generator.random()
+        out = qeye(N) * (1 + random_generator.random())
     elif kind == "create":
-        out = a.dag() * random_generator.random()
+        out = a.dag() * (1 + random_generator.random())
     elif kind == "destroy":
-        out = a * random_generator.random()
+        out = a * (1 + random_generator.random())
     elif kind == "destroy td":
         out = [a, lambda t: 1 + t/2]
     elif kind == "destroy2":
         out = a**2
     elif kind == "herm":
-        out = rand_herm(N, seed=random_generator)
+        out = rand_herm(N, density=0.5, seed=random_generator)
     elif kind == "herm td":
-        out = [rand_herm(N, seed=random_generator), lambda t: -1 + t/2 + t**2]
+        out = [
+            rand_herm(N, density=0.5, seed=random_generator),
+            lambda t: -1 + t / 2 + t**2
+        ]
     elif kind == "random":
         out = Qobj(
             random_generator.random((N, N))
@@ -169,7 +172,10 @@ def test_methods(H, sc_ops, method, order, kw, random_generator):
     H = _make_oper(H, N, random_generator)
     sc_ops = [_make_oper(op, N, random_generator) for op in sc_ops]
     system = SimpleStochasticSystem(H, sc_ops)
-    state = rand_ket(N, seed=random_generator).data
+    state = (
+        rand_ket(N, seed=random_generator)
+        + basis(N, N-1)
+    ).unit().data
     error_order = get_error_order(system, state, method, **kw)
     # The first error term of the method is dt**0.5 greater than the solver
     # order.

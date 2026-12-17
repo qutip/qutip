@@ -51,7 +51,7 @@ cdef extern from *:
 
 
 @cython.overflowcheck(True)
-cdef idxint _mul_checked(idxint a, idxint b):
+cdef base.idxint _mul_checked(base.idxint a, base.idxint b):
     return a * b
 
 # Very little should be exported on star-import, because most stuff will have
