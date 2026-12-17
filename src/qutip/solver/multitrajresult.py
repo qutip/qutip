@@ -1,7 +1,7 @@
 """
 This module provides result classes for multi-trajectory solvers.
-Note that single trajectories are described by regular `Result` objects from the
-`qutip.solver.result` module.
+Note that single trajectories are described by regular `Result` objects from
+the `qutip.solver.result` module.
 """
 # Required for Sphinx to follow autodoc_type_aliases
 from __future__ import annotations
@@ -333,7 +333,7 @@ class MultiTrajResult(_BaseResult):
             self.stats["end_condition"] = "ntraj reached"
             return 0
 
-        if self.num_trajectories <= 10:
+        if self.num_trajectories < 10:
             return np.inf
         avg, avg2 = self._average_computer()
         target = np.array(

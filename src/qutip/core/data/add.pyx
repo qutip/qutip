@@ -234,6 +234,9 @@ cpdef Dense iadd_dense_data_dense(Dense left, Data right, double complex scale=1
 
 cpdef Dia add_dia(Dia left, Dia right, double complex scale=1):
     _check_shape(left, right)
+    if scale == 0.:
+        return left.copy()
+
     cdef idxint diag_left=0, diag_right=0, out_diag=0, i
     cdef double complex *ptr_out,
     cdef double complex *ptr_left
@@ -241,9 +244,6 @@ cpdef Dia add_dia(Dia left, Dia right, double complex scale=1):
     cdef bint sorted=True
     cdef Dia out = dia.empty(left.shape[0], left.shape[1], left.num_diag + right.num_diag)
     cdef int length, size=left.shape[1]
-
-    if scale == 0.:
-        return left.copy()
 
     ptr_out = out.data
     ptr_left = left.data
