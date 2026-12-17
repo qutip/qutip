@@ -400,6 +400,7 @@ def test_wiener(random_generator, num_noise, N_dW, dt):
     np.testing.assert_allclose(W_2, noise(2 * dt))
     assert W_1.shape == (num_noise,)
 
-    dW = noise.dW(0, 100)
-    assert dW.shape == (100, N_dW, num_noise)
-    np.testing.assert_allclose(np.std(dW, axis=0) ** 2 / dt, 1., rtol=0.5)
+    dW = noise.dW(0, 250)
+    assert dW.shape == (250, N_dW, num_noise)
+    # 1 +- factor of 2: [0.5 ~ 2]
+    np.testing.assert_allclose(np.std(dW, axis=0) ** 2 / dt, 1., atol=0.50)
