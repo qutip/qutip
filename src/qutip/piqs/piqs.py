@@ -9,7 +9,8 @@ It also allows to characterize nonlinear functions of the density matrix.
 # Authors: Nathan Shammah, Shahnawaz Ahmed
 # Contact: nathan.shammah@gmail.com, shahnawaz.ahmed95@gmail.com
 
-from math import factorial
+from itertools import combinations
+from math import comb, factorial
 
 import numpy as np
 from scipy.integrate import odeint
@@ -1140,10 +1141,16 @@ def _uncoupled_superradiant(N):
         space.
     """
     N = int(N)
-    jz = jspin(N, "z", basis="uncoupled")
-    en, vn = jz.eigenstates()
-    psi0 = vn[2 ** N - (N + 1)]
-    return ket2dm(psi0)
+    if N < 1:
+        raise ValueError("N must be a positive integer.")
+    # Spin-up is index 0, so the symmetric |N/2, m=0 or 1/2> Dicke state
+    # is the equal superposition over all N // 2 spin-down placements.
+    n_ground = N // 2
+    psi0 = np.zeros(2 ** N, dtype=complex)
+    amp = 1.0 / np.sqrt(comb(N, n_ground))
+    for bits in combinations(range(N), n_ground):
+        psi0[sum(1 << b for b in bits)] = amp
+    return ket2dm(Qobj(psi0, dims=[[2] * N, [1]]))
 
 
 def _uncoupled_ground(N):

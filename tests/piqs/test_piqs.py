@@ -975,7 +975,27 @@ class TestDicke:
         test_state_uncoupled = superradiant(2, basis="uncoupled")
         assert_array_equal(test_state_uncoupled.dims, [[2, 2], [2, 2]])
         assert_array_equal(test_state_uncoupled.shape, (4, 4))
-        assert_almost_equal(test_state_uncoupled.full()[1, 1], 1 + 0j)
+        expected_uncoupled = np.array(
+            [
+                [0, 0, 0, 0],
+                [0, 0.5, 0.5, 0],
+                [0, 0.5, 0.5, 0],
+                [0, 0, 0, 0],
+            ],
+            dtype=complex,
+        )
+        assert_almost_equal(test_state_uncoupled.full(), expected_uncoupled)
+
+        for n in (1, 2, 3, 4):
+            rho_uncoupled = superradiant(n, basis="uncoupled")
+            rho_dicke = superradiant(n, basis="dicke")
+            jx_u, jy_u, jz_u = jspin(n, basis="uncoupled")
+            jx_d, jy_d, jz_d = jspin(n, basis="dicke")
+            j2_u = jx_u * jx_u + jy_u * jy_u + jz_u * jz_u
+            j2_d = jx_d * jx_d + jy_d * jy_d + jz_d * jz_d
+            assert_almost_equal((jz_u * rho_uncoupled).tr(), (jz_d * rho_dicke).tr())
+            assert_almost_equal((j2_u * rho_uncoupled).tr(), (j2_d * rho_dicke).tr())
+            assert_almost_equal((rho_uncoupled * rho_uncoupled).tr(), 1.0)
 
     def test_ghz(self):
         """
