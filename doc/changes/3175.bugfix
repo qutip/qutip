@@ -1,0 +1,1 @@
+Fixed ``UnderDampedEnvironment._matsubara_params`` producing ``NaN`` in the overdamped regime (``w0 < gamma / 2``) and raising ``ZeroDivisionError`` in the critically damped regime (``w0 == gamma / 2``).
