@@ -229,3 +229,32 @@ little gain in time.
 Generally, aiming for a Krylov dimension that is much smaller than the dimension
 of the Hilbert space (or Liouville space) is recommended. However, the optimal
 dimension very much depends on both the Hamiltonian and the initial state.
+
+.. _krylov-mcsolve:
+
+Krylov Integrator in Monte Carlo Evolution
+==========================================
+
+The Krylov integrator can also be used as the ODE/propagator backend in
+:func:`.mcsolve` and :class:`.MCSolver` by setting ``method="krylov"`` and
+``krylov_dim`` in ``options``:
+
+.. code-block:: python
+
+    >>> N = 20
+    >>> a = destroy(N)
+    >>> H = a.dag() * a + 0.1 * (a + a.dag())
+    >>> c_ops = [np.sqrt(0.1) * a]
+    >>> psi0 = basis(N, 5)
+    >>> tlist = np.linspace(0.0, 5.0, 50)
+    >>> results = mcsolve(
+    ...     H, psi0, tlist, c_ops=c_ops, e_ops=[a.dag() * a],
+    ...     options={"method": "krylov", "krylov_dim": 15},
+    ... )
+
+Like :func:`.krylovsolve`, this requires a time-independent system (both ``H``
+and ``c_ops`` must be constant). Between quantum jumps, jump-time bisection
+evaluates the Krylov expansion directly without rebuilding the Krylov basis,
+making ``method="krylov"`` especially effective for stiff or large-spectral-radius
+Hamiltonians.
+

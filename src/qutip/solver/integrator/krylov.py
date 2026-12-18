@@ -329,7 +329,7 @@ class IntegratorKrylov(Integrator):
 
     def get_state(self, copy=True) -> tuple[float, _data.Data]:
         if self._psi_cur is None:
-            return self._t_0, self._compute_psi(0, *self._krylov_state)
+            raise IntegratorException("The state has not been set.")
         return self._t_cur, self._psi_cur.copy() if copy else self._psi_cur
 
     def integrate(

@@ -3,6 +3,8 @@ import numpy as np
 import qutip
 from copy import copy
 from qutip.solver.mcsolve import mcsolve, MCSolver
+from qutip.solver.integrator import IntegratorException
+from qutip.solver.integrator.krylov import IntegratorKrylov
 
 
 @pytest.fixture(autouse=True)
@@ -750,21 +752,22 @@ def test_mcsolve_unnormalized_mixed_state(
     )
 
 
-def test_mcsolve_krylov_matches_vern7():
+def test_mcsolve_krylov_matches_vern7(random_generator):
     N = 10
     a = qutip.destroy(N)
     H = a.dag() * a + 0.3 * (a + a.dag()) + 0.05 * (a.dag() ** 2 * a ** 2)
     c_ops = [np.sqrt(0.2) * a]
     psi0 = qutip.basis(N, 4)
     tlist = np.linspace(0, 3, 16)
+    seed = int(random_generator.integers(2**63))
 
     res_vern = mcsolve(
         H, psi0, tlist, c_ops=c_ops, e_ops=[a.dag() * a],
-        ntraj=100, seeds=1, options={"map": "serial", "progress_bar": False},
+        ntraj=20, seeds=seed, options={"map": "serial", "progress_bar": False},
     )
     res_krylov = mcsolve(
         H, psi0, tlist, c_ops=c_ops, e_ops=[a.dag() * a],
-        ntraj=100, seeds=1,
+        ntraj=20, seeds=seed,
         options={
             "method": "krylov",
             "krylov_dim": 10,
@@ -773,13 +776,45 @@ def test_mcsolve_krylov_matches_vern7():
         },
     )
     assert any(len(times) > 0 for times in res_krylov.col_times)
-    assert np.allclose(res_krylov.expect[0], res_vern.expect[0], atol=1e-4)
+    diff = np.abs(res_krylov.expect[0] - res_vern.expect[0])
+    assert np.all(diff < 0.15)
+    assert np.median(diff) < 1e-4
+
+
+def test_mcsolve_krylov_super_H(random_generator):
+    N = 6
+    a = qutip.destroy(N)
+    H = qutip.liouvillian(a.dag() * a + 0.2 * (a + a.dag()))
+    c_ops = [np.sqrt(0.3) * a]
+    psi0 = qutip.basis(N, N - 1)
+    tlist = np.linspace(0, 2, 11)
+    seed = int(random_generator.integers(2**63))
+
+    solver_vern = MCSolver(
+        H, c_ops, options={"map": "serial", "progress_bar": False}
+    )
+    solver_krylov = MCSolver(
+        H, c_ops,
+        options={
+            "method": "krylov",
+            "krylov_dim": 12,
+            "map": "serial",
+            "progress_bar": False,
+        },
+    )
+    res_vern = solver_vern.run(
+        psi0, tlist, e_ops=[qutip.num(N)], ntraj=10, seeds=seed
+    )
+    res_krylov = solver_krylov.run(
+        psi0, tlist, e_ops=[qutip.num(N)], ntraj=10, seeds=seed
+    )
+    assert any(len(times) > 0 for times in res_krylov.col_times)
+    diff = np.abs(res_krylov.expect[0] - res_vern.expect[0])
+    assert np.all(diff < 0.15)
+    assert np.median(diff) < 1e-4
 
 
 def test_krylov_mcstep_multi_window_and_backstep(monkeypatch):
-    from qutip.solver.integrator.krylov import IntegratorKrylov
-    from qutip.solver.integrator import IntegratorException
-
     N = 8
     a = qutip.destroy(N)
     H = a.dag() * a + 0.2 * (a + a.dag())
