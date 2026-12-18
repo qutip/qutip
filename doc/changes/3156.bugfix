@@ -1,0 +1,1 @@
+Fix ``Qobj.dual_chan`` for maps between spaces of different dimensions, which also made ``dnorm`` wrong for such completely positive maps.

@@ -787,13 +787,15 @@ class Qobj:
         if not self.iscp:
             raise ValueError("Dual channels are only implemented for CP maps.")
         J = qutip.to_choi(self)
-        tensor_idxs = enumerate_flat(J.dims)
-        J_dual = qutip.tensor_swap(J, *(
-                list(zip(tensor_idxs[0][1], tensor_idxs[0][0])) +
-                list(zip(tensor_idxs[1][1], tensor_idxs[1][0]))
-        )).trans()
-        J_dual.superrep = 'choi'
-        return J_dual
+        # The Choi matrix is laid out as (input, output) on each side. The
+        # dual's Choi matrix is J^T with the input and output spaces swapped:
+        # J_dual[(o, i), (o', i')] = J[(i', o'), (i, o)].
+        in_dims, out_dims = J.dims[0]
+        d_in, d_out = np.prod(in_dims), np.prod(out_dims)
+        data = J.full().reshape(d_in, d_out, d_in, d_out)
+        data = data.transpose(3, 2, 1, 0).reshape(d_out * d_in, d_out * d_in)
+        return Qobj(data, dims=[[out_dims, in_dims], [out_dims, in_dims]],
+                    superrep='choi', copy=False)
 
     def norm(
         self,
