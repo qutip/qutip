@@ -274,10 +274,9 @@ def _tensor_contract_dense(arr, *pairs):
 def tensor_swap(q_oper: Qobj, *pairs: tuple[int, int]) -> Qobj:
     """Transposes one or more pairs of indices of a :class:`.Qobj`.
 
-    .. note::
-
-        Note that this uses dense representations and thus
-        should *not* be used for very large Qobjs.
+    Sparse operators stay sparse: only their stored elements are moved.
+    ``Dense`` input gives a ``Dense`` output, ``CSR`` input a ``CSR``
+    output, and other types are converted to ``CSR``.
 
     Parameters
     ----------
@@ -299,10 +298,8 @@ def tensor_swap(q_oper: Qobj, *pairs: tuple[int, int]) -> Qobj:
     q_oper._dims._require_pure_dims("tensor swap")
     dims = q_oper.dims
     tensor_pairs = dims_idxs_to_tensor_idxs(dims, pairs)
-    data = q_oper.full()
-    # Reshape into tensor indices
-    data = data.reshape(dims_to_tensor_shape(dims))
-    # Now permute the dims list so we know how to get back.
+    tensor_shape = dims_to_tensor_shape(dims)
+    # Permute the dims list so we know how to get back.
     flat_dims = flatten(dims)
     perm = list(range(len(flat_dims)))
     for i, j in pairs:
@@ -310,10 +307,10 @@ def tensor_swap(q_oper: Qobj, *pairs: tuple[int, int]) -> Qobj:
     for i, j in tensor_pairs:
         perm[i], perm[j] = perm[j], perm[i]
     dims = unflatten(flat_dims, enumerate_flat(dims))
-    # Next, permute the actual indices of the dense tensor.
-    data = data.transpose(perm)
-    # Reshape back, using the left and right of dims.
-    data = data.reshape(list(map(np.prod, dims)))
+    # Permute the tensor indices, then read the result back as a matrix
+    # using the left and right of dims.
+    out_shape = tuple(int(np.prod(d)) for d in dims)
+    data = _data.permute.tensor(q_oper.data, tensor_shape, perm, out_shape)
     return Qobj(data, dims=dims, superrep=q_oper.superrep, copy=False)
 
 

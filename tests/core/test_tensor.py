@@ -8,7 +8,12 @@ import qutip
 from qutip import (
     Qobj, identity, sigmax, to_super, to_choi, rand_super_bcsz, basis,
     tensor_contract, tensor_swap, num, QobjEvo, destroy, tensor,
-    expand_operator, enr_fock
+    expand_operator, enr_fock, super_tensor
+)
+from qutip.core import data as _data
+from qutip.core.dimensions import (
+    flatten, unflatten, enumerate_flat, dims_idxs_to_tensor_idxs,
+    dims_to_tensor_shape,
 )
 
 
@@ -101,6 +106,60 @@ def test_tensor_swap_other(random_generator):
         # matrix.
         J = to_choi(S)
         case_tensor_swap(S, [(1, 2)], [[[dim], [dim]], [[dim], [dim]]], J)
+
+
+def _dense_tensor_swap(qobj, *pairs):
+    """Reference: the swap done on a dense array with numpy."""
+    dims = qobj.dims
+    tensor_pairs = dims_idxs_to_tensor_idxs(dims, pairs)
+    flat_dims = flatten(dims)
+    perm = list(range(len(flat_dims)))
+    for i, j in pairs:
+        flat_dims[i], flat_dims[j] = flat_dims[j], flat_dims[i]
+    for i, j in tensor_pairs:
+        perm[i], perm[j] = perm[j], perm[i]
+    new_dims = unflatten(flat_dims, enumerate_flat(dims))
+    array = qobj.full().reshape(dims_to_tensor_shape(dims)).transpose(perm)
+    return array.reshape([int(np.prod(d)) for d in new_dims]), new_dims
+
+
+@pytest.mark.parametrize("dtype", ["csr", "dense", "dia"])
+@pytest.mark.parametrize(["dims", "pairs"], [
+    pytest.param([[2, 3, 4], [2, 3, 4]], [(0, 2)], id="rows only"),
+    pytest.param([[2, 3, 4], [2, 3, 4]], [(0, 2), (4, 5)], id="same side"),
+    pytest.param([[2, 3, 4], [2, 3, 4]], [(0, 3)], id="partial transpose"),
+    pytest.param([[2, 3], [4, 5]], [(1, 2)], id="rectangular crossing"),
+    pytest.param([[3, 2, 2], [2, 3]], [(0, 4), (1, 3)], id="rectangular"),
+    pytest.param([[2, 3, 4], [1]], [(0, 2)], id="ket"),
+    pytest.param([[1], [2, 3, 4]], [(0, 1)], id="bra crossing"),
+])
+def test_tensor_swap_sparse(dtype, dims, pairs):
+    rng = np.random.default_rng(42)
+    shape = tuple(int(np.prod(d)) for d in dims)
+    array = rng.normal(size=shape) + 1j * rng.normal(size=shape)
+    array[rng.random(shape) > 0.4] = 0
+    qobj = Qobj(array, dims=dims).to(dtype)
+    expected, expected_dims = _dense_tensor_swap(qobj, *pairs)
+    out = tensor_swap(qobj, *pairs)
+    assert out.dims == expected_dims
+    np.testing.assert_array_equal(out.full(), expected)
+    expected_type = _data.Dense if dtype == "dense" else _data.CSR
+    assert isinstance(out.data, expected_type)
+
+
+@pytest.mark.parametrize("dtype", ["csr", "dense"])
+def test_tensor_swap_super_all_pairs(dtype, random_generator):
+    S = to_choi(
+        super_tensor(rand_super_bcsz(2, seed=random_generator),
+                     rand_super_bcsz(3, seed=random_generator))
+    ).to(dtype)
+    n = len(flatten(S.dims))
+    for pair in itertools.combinations(range(n), 2):
+        expected, expected_dims = _dense_tensor_swap(S, pair)
+        out = tensor_swap(S, pair)
+        assert out.dims == expected_dims
+        assert out.superrep == S.superrep
+        np.testing.assert_array_equal(out.full(), expected)
 
 
 def test_tensor_qobjevo():
