@@ -164,9 +164,6 @@ Rules and limitations
   the ones coming from column dimensions.
   Pure reordering of a single operand (no contraction) is not supported;
   use :meth:`.Qobj.permute` instead.
-- Superoperators and operator-kets are not supported. Use
-  :func:`.local_matmul` to apply a superoperator to a few modes of a density
-  matrix.
 - If all indices are contracted, a complex scalar is returned instead of
   a :class:`.Qobj`.
 - The output dimensions are inferred from the subscripts. They can be
