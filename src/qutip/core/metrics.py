@@ -533,14 +533,15 @@ def dnorm(A, B=None, solver="CVXOPT", verbose=False, force_solve=False,
 
     # If we're still here, we need to actually solve the problem.
 
-    # Assume square...
-    dim = int(np.prod(J.dims[0][0]))
+    # The Choi matrix acts on (input, output), which can differ in dimension.
+    dim_in = int(np.prod(J.dims[0][0]))
+    dim_out = int(np.prod(J.dims[0][1]))
 
     # Load the parameters with the Choi matrix passed in.
     J_dat = _data.to('csr', J.data).as_scipy()
 
     if not sparse:
-        problem, Jr, Ji = dnorm_problem(dim)
+        problem, Jr, Ji = dnorm_problem(dim_in, dim_out)
 
         # Load the parameters with the Choi matrix passed in.
         Jr.value = sp.csr_array((J_dat.data.real, J_dat.indices,
@@ -551,7 +552,7 @@ def dnorm(A, B=None, solver="CVXOPT", verbose=False, force_solve=False,
                                   J_dat.indptr),
                                  shape=J_dat.shape).toarray()
     else:
-        problem = dnorm_sparse_problem(dim, J_dat)
+        problem = dnorm_sparse_problem(dim_in, J_dat, dim_out)
 
     problem.solve(solver=solver, verbose=verbose)
 
