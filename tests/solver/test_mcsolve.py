@@ -752,10 +752,13 @@ def test_mcsolve_unnormalized_mixed_state(
     )
 
 
-def test_mcsolve_krylov_matches_vern7(random_generator):
-    N = 10
+@pytest.mark.parametrize("super_H", [False, True])
+def test_mcsolve_krylov_matches_vern7(random_generator, super_H):
+    N = 6 if super_H else 10
     a = qutip.destroy(N)
     H = a.dag() * a + 0.3 * (a + a.dag()) + 0.05 * (a.dag() ** 2 * a ** 2)
+    if super_H:
+        H = qutip.liouvillian(H)
     c_ops = [np.sqrt(0.2) * a]
     psi0 = qutip.basis(N, 4)
     tlist = np.linspace(0, 3, 16)
@@ -770,48 +773,14 @@ def test_mcsolve_krylov_matches_vern7(random_generator):
         ntraj=20, seeds=seed,
         options={
             "method": "krylov",
-            "krylov_dim": 10,
+            "krylov_dim": 12 if super_H else 10,
+            "atol": 1e-9,
             "map": "serial",
             "progress_bar": False,
         },
     )
     assert any(len(times) > 0 for times in res_krylov.col_times)
-    diff = np.abs(res_krylov.expect[0] - res_vern.expect[0])
-    assert np.all(diff < 0.15)
-    assert np.median(diff) < 1e-4
-
-
-def test_mcsolve_krylov_super_H(random_generator):
-    N = 6
-    a = qutip.destroy(N)
-    H = qutip.liouvillian(a.dag() * a + 0.2 * (a + a.dag()))
-    c_ops = [np.sqrt(0.3) * a]
-    psi0 = qutip.basis(N, N - 1)
-    tlist = np.linspace(0, 2, 11)
-    seed = int(random_generator.integers(2**63))
-
-    solver_vern = MCSolver(
-        H, c_ops, options={"map": "serial", "progress_bar": False}
-    )
-    solver_krylov = MCSolver(
-        H, c_ops,
-        options={
-            "method": "krylov",
-            "krylov_dim": 12,
-            "map": "serial",
-            "progress_bar": False,
-        },
-    )
-    res_vern = solver_vern.run(
-        psi0, tlist, e_ops=[qutip.num(N)], ntraj=10, seeds=seed
-    )
-    res_krylov = solver_krylov.run(
-        psi0, tlist, e_ops=[qutip.num(N)], ntraj=10, seeds=seed
-    )
-    assert any(len(times) > 0 for times in res_krylov.col_times)
-    diff = np.abs(res_krylov.expect[0] - res_vern.expect[0])
-    assert np.all(diff < 0.15)
-    assert np.median(diff) < 1e-4
+    assert np.allclose(res_krylov.expect[0], res_vern.expect[0], atol=1e-5)
 
 
 def test_krylov_mcstep_multi_window_and_backstep(monkeypatch):

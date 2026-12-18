@@ -235,7 +235,7 @@ dimension very much depends on both the Hamiltonian and the initial state.
 Krylov Integrator in Monte Carlo Evolution
 ==========================================
 
-The Krylov integrator can also be used as the ODE/propagator backend in
+The Krylov integrator can also be used as the ODE method in
 :func:`.mcsolve` and :class:`.MCSolver` by setting ``method="krylov"`` and
 ``krylov_dim`` in ``options``:
 
@@ -253,8 +253,8 @@ The Krylov integrator can also be used as the ODE/propagator backend in
     ... )
 
 Like :func:`.krylovsolve`, this requires a time-independent system (both ``H``
-and ``c_ops`` must be constant). Between quantum jumps, jump-time bisection
-evaluates the Krylov expansion directly without rebuilding the Krylov basis,
-making ``method="krylov"`` especially effective for stiff or large-spectral-radius
-Hamiltonians.
+and ``c_ops`` must be constant). Since finding the jump times is fast and
+does not require rebuilding the Krylov basis, ``method="krylov"`` is worth
+trying for stiff or large-spectral-radius Hamiltonians, especially when quantum
+jumps are not too frequent.
 
