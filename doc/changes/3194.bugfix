@@ -1,0 +1,1 @@
+`to_kraus` raises a `ValueError` for maps that are not completely positive, instead of returning operators containing `nan`. Slightly negative Choi eigenvalues are treated as zero.
