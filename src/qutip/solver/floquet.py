@@ -470,7 +470,10 @@ def _floquet_master_equation_tensor(A):
 
     # R[i+N*i, j+N*j] = A[j, i]
     cols = np.arange(N, dtype=np.int32)
-    rows = np.linspace(1 - 1 / (N + 1), N, N**2 + 1, dtype=np.int32)
+    # Row ``i * (N + 1)`` holds the only entry of column ``i``. The row
+    # pointers are computed with integers: building them from a float
+    # ``linspace`` rounds some of them down for sizes such as N=8.
+    rows = (np.arange(N**2 + 1, dtype=np.int32) + N) // (N + 1)
     data = np.ones(N, dtype=complex)
     expand = _data.csr.CSR((data, cols, rows), shape=(N**2, N))
 
