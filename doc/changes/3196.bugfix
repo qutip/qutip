@@ -1,0 +1,1 @@
+Fix ``destroy(1)``, ``create(1)``, ``jmat(0)`` and other operators that failed for a single level because their off-diagonal is empty.
