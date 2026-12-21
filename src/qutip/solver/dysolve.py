@@ -369,7 +369,7 @@ class Dysolve:
             results.add(
                 t,
                 self._transform(
-                    Qobj(state_t, dims=[self._Ddims[0], [1]]), inverse=False
+                    Qobj(state_t, dims=[self._Ddims[0], state0.dims[1]]), inverse=False
                 ),
             )
 

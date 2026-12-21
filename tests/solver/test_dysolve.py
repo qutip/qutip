@@ -334,3 +334,11 @@ def test_envelopes_zero_drive_invariance():
     res2 = dysolve(H0, [d1, d2], psi0, tlist, options={"order": 2})
     with CoreOptions(atol=1e-14, rtol=1e-14):
         assert res1.states[-1] == res2.states[-1]
+
+
+def test_dysolve_operator_initial_state():
+    H0 = sigmaz()
+    drives = [(sigmax(), 5.0, "cos")]
+    res = dysolve(H0, drives, qeye(2), [0.0, 0.1])
+    assert res.states[-1].dims == qeye(2).dims
+    assert res.states[-1].isoper
