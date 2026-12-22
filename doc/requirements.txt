@@ -1,6 +1,6 @@
 alabaster==1.0.0
 asttokens==3.0.1
-babel==2.17.0
+babel==2.18.0
 certifi==2026.10.19
 cffi==2.0.0
 charset-normalizer==3.4.4
@@ -61,7 +61,7 @@ six==1.17.0
 snowballstemmer==3.0.1
 sphinx==9.2.0
 sphinx-copybutton==0.5.2
-sphinx_rtd_theme==3.1.0
+sphinx_rtd_theme==3.1.1
 sphinxcontrib-applehelp==2.0.0
 sphinxcontrib-bibtex==2.6.5
 sphinxcontrib-devhelp==2.0.0
