@@ -1,0 +1,2 @@
+Avoid a MemoryError when displaying a large sparse `Qobj` in LaTeX by reading only the entries that are shown.
+
