@@ -1,0 +1,1 @@
+Fixed wrong eigenvectors of simdiag when rounding errors split degenerate eigenvalues.
