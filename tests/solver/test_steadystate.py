@@ -218,6 +218,17 @@ def test_pseudo_inverse(method, kwargs):
     assert rho.tr() == pytest.approx(1, abs=3e-15)
 
 
+@pytest.mark.parametrize('dtype', ["CSR", "Dia", "Dense"])
+def test_pseudo_inverse_default_method(dtype):
+    a = qutip.destroy(4)
+    L = qutip.liouvillian(a.dag() + a, [a]).to(dtype)
+    rho = qutip.steadystate(L)
+    # A finite frequency, as small sparse systems can fail at zero frequency.
+    default = qutip.pseudo_inverse(L, rho, w=0.5)
+    expected = qutip.pseudo_inverse(L, rho, w=0.5, method="pinv")
+    np.testing.assert_allclose(default.full(), expected.full(), atol=1e-12)
+
+
 @pytest.mark.parametrize('sparse', [True, False])
 def test_steadystate_fourier(sparse):
     """

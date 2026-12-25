@@ -26,6 +26,7 @@ class TestSolve():
 
     @pytest.mark.parametrize(['method', "opt"], [
         ("spsolve", {}),
+        ("splu", {}),
         ("splu", {"csc": True}),
         ("gmres", {"atol": 1e-8}),
         ("lsqr", {}),
@@ -34,7 +35,8 @@ class TestSolve():
         pytest.param("mkl_spsolve", {}, marks=skip_no_mkl),
     ],
         ids=[
-            "spsolve", "splu", "gmres", "lsqr", "solve", "lstsq", "mkl_spsolve"
+            "spsolve", "splu", "splu_csc", "gmres", "lsqr", "solve", "lstsq",
+            "mkl_spsolve"
         ]
     )
     @pytest.mark.parametrize('dtype', [CSR, Dia])
