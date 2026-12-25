@@ -365,7 +365,8 @@ class HarmonicOscillatorWaveFunction(Distribution):
         calculate the wave function. Defaults to None, in which case the
         wave function is not initialized until `update` is called.
     omega : float, optional
-        The angular frequency of the harmonic oscillator. Defaults to 1.0.
+        The angular frequency of the harmonic oscillator, in units where
+        ``hbar = m = 1``. Defaults to 1.0.
     extent : list, optional
         A list with two elements that defines the range of the spatial
         dimension for calculating the wave function. Defaults to [-5, 5].
@@ -427,7 +428,8 @@ class HarmonicOscillatorWaveFunction(Distribution):
         """
         psi = psi.full() if isinstance(psi, Qobj) else np.asarray(psi)
         rows = psi_fock_multiple_position_complex(
-            psi.shape[0] - 1, self.xvecs[0].astype(complex)
+            psi.shape[0] - 1,
+            np.sqrt(self.omega) * self.xvecs[0].astype(complex)
         )
         self.data = psi[:, 0] @ rows * pow(self.omega, 0.25)
 
@@ -441,7 +443,8 @@ class HarmonicOscillatorProbabilityFunction(Distribution):
     rho : qobj, default : None
         Density matrix for composite quantum systems.
     omega : float, default : 1.0
-        The angular frequency of the harmonic oscillator.
+        The angular frequency of the harmonic oscillator, in units where
+        ``hbar = m = 1``.
     extent : list, default : [[-5, 5], [-5, 5]]
         List of arrays with the bounds [a, b] for each coordinate.
     steps : int, default : 250
@@ -474,7 +477,8 @@ class HarmonicOscillatorProbabilityFunction(Distribution):
             rho = ket2dm(rho)
 
         rows = psi_fock_multiple_position_complex(
-            rho.shape[0] - 1, self.xvecs[0].astype(complex)
+            rho.shape[0] - 1,
+            np.sqrt(self.omega) * self.xvecs[0].astype(complex)
         )
         self.data = np.einsum(
             "mx,mn,nx->x", rows, rho.full(), rows.conj()
