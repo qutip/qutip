@@ -191,6 +191,18 @@ def _choi_to_kraus(q_oper, tol=1e-9):
     strict sub-class of Qobj.
     """
     vals, vecs = q_oper.eigenstates()
+    if q_oper.isherm:
+        # K @ rho @ K.dag() is never negative, so a map with a negative Choi
+        # eigenvalue has no Kraus decomposition. Slightly negative eigenvalues
+        # are numerical noise around zero.
+        lowest = min(vals)
+        if lowest < -max(tol, 1e-7 * max(vals)):
+            raise ValueError(
+                "The map is not completely positive, so it has no Kraus "
+                "decomposition: its Choi matrix has the eigenvalue "
+                f"{lowest:.3g}."
+            )
+        vals = np.maximum(vals, 0)
     dims = Dimensions(q_oper._dims[0].oper[0], q_oper._dims[0].oper[1])
     return [
         Qobj(
@@ -588,6 +600,10 @@ def to_kraus(q_oper: Qobj, tol: float=1e-9) -> list[Qobj]:
     ------
     TypeError: if the given quantum object is not a map, or cannot be
         decomposed into Kraus operators.
+    ValueError: if the map is not completely positive, so that its Choi matrix
+        has a negative eigenvalue. Negative eigenvalues smaller in magnitude
+        than ``max(tol, 1e-7 * largest eigenvalue)`` are treated as numerical
+        noise and set to zero.
     """
     if q_oper.issuper:
         if q_oper.superrep != 'choi':

@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from qutip import (
-    Qobj, basis, identity, sigmax, sigmay, qeye, create, rand_super,
+    Qobj, basis, identity, sigmax, sigmay, sigmaz, qeye, create, rand_super,
     rand_super_bcsz, rand_dm, tensor, super_tensor, kraus_to_choi,
     kraus_to_super, to_super, to_superpauli, superpauli_to_super, to_choi,
     to_kraus, to_chi, to_stinespring, operator_to_vector, vector_to_operator,
@@ -278,6 +278,55 @@ class TestSuperopReps:
         assert len(sixteen_kraus_ops) == 16
         assert len(one_kraus_op) == 1
         assert_kraus_equivalence(one_kraus_op[0], kraus, tol=tol)
+
+    @staticmethod
+    def _dephasing_plus_transpose(weight):
+        """
+        Dephasing channel plus ``weight`` times the transpose map. The lowest
+        eigenvalue of its Choi matrix is ``-weight``.
+        """
+        dephasing = kraus_to_super([
+            np.sqrt(0.9) * qeye(2), np.sqrt(0.1) * sigmaz()
+        ])
+        transpose = Qobj(np.eye(4)[[0, 2, 1, 3]], dims=dephasing.dims,
+                         superrep='super')
+        return dephasing + weight * transpose
+
+    @pytest.mark.parametrize('weight', [1, 1e-3, 2e-7])
+    def test_to_kraus_not_completely_positive(self, weight):
+        """
+        Superoperator: to_kraus raises if the map has no Kraus decomposition.
+        """
+        channel = self._dephasing_plus_transpose(weight)
+        with pytest.raises(ValueError, match="not completely positive"):
+            to_kraus(channel)
+        with pytest.raises(ValueError, match="not completely positive"):
+            to_kraus(to_choi(channel))
+
+    @pytest.mark.parametrize(['weight', 'tol'], [
+        (5e-8, 1e-9), (1e-8, 1e-9), (1e-8, 0.0), (1e-4, 1e-3),
+    ])
+    def test_to_kraus_negative_noise(self, weight, tol):
+        """
+        Superoperator: to_kraus treats tiny negative eigenvalues as zero.
+        """
+        channel = self._dephasing_plus_transpose(weight)
+        kraus_ops = to_kraus(channel, tol=tol)
+        assert all(np.isfinite(op.full()).all() for op in kraus_ops)
+        np.testing.assert_allclose(
+            kraus_to_super(kraus_ops).full(), channel.full(), atol=2 * weight
+        )
+
+    @pytest.mark.parametrize('scale', [1e-3, 1e3])
+    def test_to_kraus_negative_limit_scales(self, scale):
+        """
+        Superoperator: the limit for negative eigenvalues in to_kraus is
+        relative to the largest eigenvalue.
+        """
+        noisy = scale * self._dephasing_plus_transpose(5e-8)
+        assert all(np.isfinite(op.full()).all() for op in to_kraus(noisy))
+        with pytest.raises(ValueError, match="not completely positive"):
+            to_kraus(scale * self._dephasing_plus_transpose(1e-5))
 
     def test_SuperPreservesSelf(self, superoperator):
         """
