@@ -1,0 +1,1 @@
+Fix wrong eigenstates and errors from Qobj.eigenstates(eigvals=...) when the eigenvalue 0 of a dense Hermitian operator is degenerate.
