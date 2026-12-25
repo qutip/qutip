@@ -6,7 +6,16 @@ from . import Qobj
 from .core import data as _data
 
 
-def _degen(tol, vecs, ops, i=0):
+def _min_tol(op):
+    """
+    Private function that estimates how far rounding errors can split equal
+    eigenvalues of ``op``.
+    """
+    # The one norm is never below the largest absolute eigenvalue.
+    return 10 * op.shape[0] * np.finfo(np.float64).eps * op.norm("one")
+
+
+def _degen(tol, vecs, ops, min_tols, i=0):
     """
     Private function that finds eigen vals and vecs for degenerate matrices..
     """
@@ -14,12 +23,7 @@ def _degen(tol, vecs, ops, i=0):
         return vecs
 
     # New eigenvectors are sometime not orthogonal.
-    for j in range(1, vecs.shape[1]):
-        for k in range(j):
-            dot = vecs[:, j].dot(vecs[:, k].conj())
-            if np.abs(dot) > tol:
-                vecs[:, j] = ((vecs[:, j] - dot * vecs[:, k])
-                              / (1 - np.abs(dot)**2)**0.5)
+    vecs, _ = la.qr(vecs, mode="economic")
 
     subspace = vecs.conj().T @ ops[i].full() @ vecs
     eigvals, eigvecs = la.eigh(subspace)
@@ -33,10 +37,12 @@ def _degen(tol, vecs, ops, i=0):
 
     k = 0
     while k < len(eigvals):
-        ttol = max(tol, tol * abs(eigvals[k]))
+        ttol = max(tol, tol * abs(eigvals[k]), min_tols[i])
         inds, = np.where(abs(eigvals - eigvals[k]) < ttol)
         if len(inds) > 1:  # if at least 2 eigvals are degenerate
-            vecs_new[:, inds] = _degen(tol, vecs_new[:, inds], ops, i+1)
+            vecs_new[:, inds] = _degen(
+                tol, vecs_new[:, inds], ops, min_tols, i+1
+            )
         k = inds[-1] + 1
     return vecs_new
 
@@ -61,7 +67,9 @@ def simdiag(
         the eigenvectors.
 
     tol : float, default: 1e-14
-        Tolerance for detecting degenerate eigenstates.
+        Tolerance for detecting degenerate eigenstates. Eigenvalues that differ
+        by less than the expected rounding error are always treated as
+        degenerate.
 
     safe_mode : bool, default: True
         Whether to check that all ops are Hermitian and commuting. If set to
@@ -107,14 +115,17 @@ def simdiag(
 
     eigvals, eigvecs = _data.eigs(ops[0].data, True, True)
     eigvecs = eigvecs.to_array()
+    min_tols = [_min_tol(op) for op in ops]
 
     k = 0
     while k < N:
         # find degenerate eigenvalues, get indicies of degenerate eigvals
-        ttol = max(tol, tol * abs(eigvals[k]))
+        ttol = max(tol, tol * abs(eigvals[k]), min_tols[0])
         inds, = np.where(abs(eigvals - eigvals[k]) < ttol)
         if len(inds) > 1:  # if at least 2 eigvals are degenerate
-            eigvecs[:, inds] = _degen(tol, eigvecs[:, inds], ops, 1)
+            eigvecs[:, inds] = _degen(
+                tol, eigvecs[:, inds], ops, min_tols, 1
+            )
         k = inds[-1] + 1
 
     for k in range(N):
