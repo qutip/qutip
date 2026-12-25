@@ -329,6 +329,201 @@ cpdef Dense dimensions_dense(Dense matrix, object dimensions, object order):
     return indices_dense(matrix, row_perm, col_perm)
 
 
+
+cdef object _tensor_plan(tuple shape, object tensor_shape, object order,
+                         object out_shape):
+    """
+    Check the arguments of `permute.tensor` and return them as integer arrays:
+    the tensor shape, the axis order and the output shape.
+    """
+    tensor_shape = np.asarray(tensor_shape, dtype=np.int64).ravel()
+    order = np.asarray(order, dtype=np.int64).ravel()
+    if tensor_shape.shape[0] != order.shape[0]:
+        raise ValueError("order must have one entry per tensor axis")
+    if np.any(np.sort(order) != np.arange(order.shape[0])):
+        raise ValueError("order must be a permutation of the tensor axes")
+    if np.any(tensor_shape <= 0):
+        raise ValueError("tensor_shape entries must be positive")
+    out_shape = tuple(int(x) for x in out_shape)
+    if len(out_shape) != 2:
+        raise ValueError("out_shape must have two entries")
+    size = shape[0] * shape[1]
+    if (
+        int(np.prod(tensor_shape)) != size
+        or out_shape[0] * out_shape[1] != size
+    ):
+        raise ValueError(
+            "tensor_shape and out_shape do not match the matrix size"
+        )
+    return tensor_shape, order, out_shape
+
+
+cdef object _flat_strides(object tensor_shape, object order):
+    """
+    For each input tensor axis, the stride of that axis in the flat
+    (row-major) output tensor once its axes are reordered by `order`.
+    """
+    cdef Py_ssize_t n = tensor_shape.shape[0], k
+    new_shape = tensor_shape[order]
+    new_strides = np.ones(n, dtype=np.int64)
+    for k in range(n - 2, -1, -1):
+        new_strides[k] = new_strides[k + 1] * new_shape[k + 1]
+    out = np.empty(n, dtype=np.int64)
+    out[order] = new_strides
+    return out
+
+
+@cython.cdivision(True)
+cdef inline cnp.int64_t _remap(cnp.int64_t flat, cnp.int64_t *shape,
+                               cnp.int64_t *strides, Py_ssize_t n) noexcept nogil:
+    cdef cnp.int64_t out = 0
+    cdef Py_ssize_t k
+    for k in range(n - 1, -1, -1):
+        out += (flat % shape[k]) * strides[k]
+        flat //= shape[k]
+    return out
+
+
+cdef Py_ssize_t _row_axes(object tensor_shape, Py_ssize_t n_rows):
+    """
+    Number of leading tensor axes that make up the row index, or -1 if the
+    row size is not a product of leading axes.
+    """
+    cdef Py_ssize_t k = 0, n = tensor_shape.shape[0]
+    cdef cnp.int64_t prod = 1
+    while prod < n_rows and k < n:
+        prod *= tensor_shape[k]
+        k += 1
+    return k if prod == n_rows else -1
+
+
+@cython.cdivision(True)
+cpdef CSR tensor_csr(CSR matrix, object tensor_shape, object order,
+                     object out_shape):
+    tensor_shape, order, out_shape = _tensor_plan(
+        matrix.shape, tensor_shape, order, out_shape
+    )
+    cdef cnp.int64_t[::1] shape = tensor_shape
+    cdef cnp.int64_t[::1] strides = _flat_strides(tensor_shape, order)
+    cdef Py_ssize_t n = shape.shape[0]
+    cdef cnp.int64_t n_rows = matrix.shape[0], n_cols = matrix.shape[1]
+    cdef cnp.int64_t out_cols = out_shape[1], flat
+    cdef idxint row, col, ptr, pos, nnz = csr.nnz(matrix)
+    if nnz == 0:
+        return csr.zeros(out_shape[0], out_shape[1])
+
+    # When the rows are made of whole tensor axes (the usual case), the new
+    # flat position of an element is a row part plus a column part, and each
+    # part is computed once per row or column instead of once per element.
+    cdef bint split = _row_axes(tensor_shape, n_rows) >= 0
+    cdef cnp.int64_t[::1] row_offset, col_offset
+    if split:
+        row_offset = np.empty(n_rows, dtype=np.int64)
+        col_offset = np.empty(n_cols, dtype=np.int64)
+        with nogil:
+            for row in range(n_rows):
+                row_offset[row] = _remap(
+                    row * n_cols, &shape[0], &strides[0], n
+                )
+            for col in range(n_cols):
+                col_offset[col] = _remap(col, &shape[0], &strides[0], n)
+
+    cdef idxint[::1] new_rows = np.empty(nnz, dtype=idxint_dtype)
+    cdef idxint[::1] new_cols = np.empty(nnz, dtype=idxint_dtype)
+    cdef idxint[::1] cursor = np.empty(out_shape[0], dtype=idxint_dtype)
+    cdef CSR out = csr.empty(out_shape[0], out_shape[1], nnz)
+    cdef idxint length, max_length = 0
+    with nogil:
+        memset(&out.row_index[0], 0, (out.shape[0] + 1) * sizeof(idxint))
+        for row in range(n_rows):
+            for ptr in range(matrix.row_index[row], matrix.row_index[row + 1]):
+                if split:
+                    flat = row_offset[row] + col_offset[matrix.col_index[ptr]]
+                else:
+                    flat = _remap(
+                        row * n_cols + matrix.col_index[ptr],
+                        &shape[0], &strides[0], n
+                    )
+                new_rows[ptr] = flat // out_cols
+                new_cols[ptr] = flat % out_cols
+                out.row_index[new_rows[ptr] + 1] += 1
+        for row in range(out.shape[0]):
+            length = out.row_index[row + 1]
+            max_length = length if length > max_length else max_length
+            out.row_index[row + 1] += out.row_index[row]
+            cursor[row] = out.row_index[row]
+        # Bucket the elements by output row, keeping the input order.
+        for ptr in range(nnz):
+            row = new_rows[ptr]
+            pos = cursor[row]
+            out.col_index[pos] = new_cols[ptr]
+            out.data[pos] = matrix.data[ptr]
+            cursor[row] = pos + 1
+    _sort_rows(out, max_length)
+    return out
+
+
+cdef void _sort_rows(CSR matrix, idxint max_length) except *:
+    """Sort the columns of each row of `matrix` in place, if needed."""
+    cdef idxint row, start, end, ptr, length
+    cdef bint is_sorted
+    cdef cnp.uint64_t *keys = NULL
+    cdef double complex *values = NULL
+    cdef cnp.uint64_t low_bits = 0xffffffff
+    cdef csr.Sorter sorter
+    if max_length < 2:
+        return
+    if matrix.shape[1] > low_bits or max_length > low_bits:
+        # Too large to pack a column and a position in 64 bits.
+        sorter = csr.Sorter(max_length)
+        for row in range(matrix.shape[0]):
+            start = matrix.row_index[row]
+            sorter.inplace(matrix, start, matrix.row_index[row + 1] - start)
+        return
+    keys = <cnp.uint64_t *> mem.PyMem_Malloc(max_length * sizeof(cnp.uint64_t))
+    values = <double complex *> mem.PyMem_Malloc(
+        max_length * sizeof(double complex)
+    )
+    if keys == NULL or values == NULL:
+        mem.PyMem_Free(keys)
+        mem.PyMem_Free(values)
+        raise MemoryError
+    with nogil:
+        for row in range(matrix.shape[0]):
+            start = matrix.row_index[row]
+            end = matrix.row_index[row + 1]
+            is_sorted = True
+            for ptr in range(start + 1, end):
+                if matrix.col_index[ptr] < matrix.col_index[ptr - 1]:
+                    is_sorted = False
+                    break
+            if is_sorted:
+                continue
+            # Sort (column, position) pairs packed in one integer.
+            length = end - start
+            for ptr in range(length):
+                keys[ptr] = (
+                    (<cnp.uint64_t> matrix.col_index[start + ptr]) << 32
+                ) | (<cnp.uint64_t> ptr)
+                values[ptr] = matrix.data[start + ptr]
+            sort(keys, keys + length)
+            for ptr in range(length):
+                matrix.col_index[start + ptr] = <idxint> (keys[ptr] >> 32)
+                matrix.data[start + ptr] = values[keys[ptr] & low_bits]
+    mem.PyMem_Free(keys)
+    mem.PyMem_Free(values)
+
+
+cpdef Dense tensor_dense(Dense matrix, object tensor_shape, object order,
+                         object out_shape):
+    tensor_shape, order, out_shape = _tensor_plan(
+        matrix.shape, tensor_shape, order, out_shape
+    )
+    array = matrix.as_ndarray().reshape(tuple(tensor_shape))
+    array = array.transpose(tuple(order)).reshape(out_shape)
+    return Dense(array, copy=True)
+
+
 from .dispatch import Dispatcher as _Dispatcher
 import inspect as _inspect
 
@@ -414,6 +609,54 @@ indices.__doc__ =\
 indices.add_specialisations([
     (CSR, CSR, indices_csr),
     (Dense, Dense, indices_dense),
+], _defer=True)
+
+tensor = _Dispatcher(
+    _inspect.Signature([
+        _inspect.Parameter('matrix', _inspect.Parameter.POSITIONAL_ONLY),
+        _inspect.Parameter('tensor_shape', _inspect.Parameter.POSITIONAL_OR_KEYWORD),
+        _inspect.Parameter('order', _inspect.Parameter.POSITIONAL_OR_KEYWORD),
+        _inspect.Parameter('out_shape', _inspect.Parameter.POSITIONAL_OR_KEYWORD),
+    ]),
+    name='tensor',
+    module=__name__,
+    inputs=('matrix',),
+    out=True,
+)
+tensor.__doc__ =\
+    """
+    Reorder the axes of the tensor that a matrix represents.
+
+    The matrix is read as a tensor of shape `tensor_shape` (in row-major
+    order, so ``matrix.shape[0] * matrix.shape[1] == prod(tensor_shape)``),
+    its axes are reordered so that axis ``order[k]`` becomes axis ``k``, and
+    the result is read back as a matrix of shape `out_shape`.  This is
+    equivalent to ::
+
+        array.reshape(tensor_shape).transpose(order).reshape(out_shape)
+
+    but sparse types keep only their stored elements.  Unlike
+    `permute.dimensions`, an axis can move between the row and column sides,
+    and the matrix does not need to be square.
+
+    Parameters
+    ----------
+    matrix : Data
+        Input matrix.
+
+    tensor_shape : 1D array_like of integers
+        Shape of the tensor the matrix represents.
+
+    order : 1D array_like of integers
+        New order of the tensor axes, a permutation of
+        ``range(len(tensor_shape))``.
+
+    out_shape : tuple of two integers
+        Shape of the output matrix.
+    """
+tensor.add_specialisations([
+    (CSR, CSR, tensor_csr),
+    (Dense, Dense, tensor_dense),
 ], _defer=True)
 
 del _inspect, _Dispatcher
