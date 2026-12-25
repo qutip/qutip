@@ -10,6 +10,7 @@ from qutip import (
     tensor_contract, tensor_swap, num, QobjEvo, destroy, tensor,
     expand_operator, enr_fock
 )
+from qutip.core import data as _data
 
 
 def test_tensor_contract_ident():
@@ -279,3 +280,54 @@ class Test_expand_operator:
             qutip.gates.cnot(), dims=[2, 2, 2], targets=[0, 1], dtype="dense"
         ).data
         assert isinstance(expanded_qobj, qutip.data.Dense)
+
+
+@pytest.mark.parametrize("dtype", ["csr", "dense", "dia"])
+@pytest.mark.parametrize(["dims", "pairs"], [
+    pytest.param([[2, 3], [2, 3]], [(0, 1), (2, 3)], id="square"),
+    pytest.param([[2, 3], [4, 5]], [(0, 1)], id="rectangular"),
+    pytest.param([[2, 3], [4, 5]], [(1, 2)], id="row-column"),
+    pytest.param([[2, 3, 2], [1]], [(0, 1), (1, 2)], id="ket"),
+])
+def test_tensor_swap_data_types(dtype, dims, pairs, random_generator):
+    shape = (np.prod(dims[0]), np.prod(dims[1]))
+    array = random_generator.random(shape) * (random_generator.random(shape) < 0.3)
+    qobj = Qobj(array, dims=dims).to(dtype)
+
+    flat_dims = dims[0] + dims[1]
+    perm = list(range(len(flat_dims)))
+    tensor = qobj.full().reshape(flat_dims)
+    for i, j in pairs:
+        perm[i], perm[j] = perm[j], perm[i]
+    new_flat = [flat_dims[i] for i in perm]
+    new_dims = [new_flat[:len(dims[0])], new_flat[len(dims[0]):]]
+    expected = Qobj(
+        tensor.transpose(perm).reshape([np.prod(d) for d in new_dims]),
+        dims=new_dims,
+    )
+
+    result = tensor_swap(qobj, *pairs)
+    assert result.dims == expected.dims
+    np.testing.assert_array_equal(result.full(), expected.full())
+    out_type = _data.Dense if dtype == "dense" else _data.CSR
+    assert isinstance(result.data, out_type)
+
+
+def test_tensor_swap_large_sparse():
+    # A dense intermediate would need 2**40 elements.
+    N = 20
+    qobj = basis([2] * N, [1] + [0] * (N - 1)).proj()
+    result = tensor_swap(qobj, (0, N - 1), (N, 2 * N - 1))
+    expected = basis([2] * N, [0] * (N - 1) + [1]).proj()
+    assert result == expected
+
+
+
+@pytest.mark.parametrize("dtype", [_data.CSR, _data.Dense])
+def test_permute_tensor_axis_across_rows_and_columns(dtype, random_generator):
+    # No leading axes of this shape span the 4 rows of the input.
+    array = random_generator.random((4, 3)).astype(complex)
+    matrix = _data.to(dtype, _data.Dense(array))
+    result = _data.permute.tensor(matrix, [2, 3, 2], [2, 0, 1], (3, 4))
+    expected = array.reshape(2, 3, 2).transpose(2, 0, 1).reshape(3, 4)
+    np.testing.assert_array_equal(result.to_array(), expected)
