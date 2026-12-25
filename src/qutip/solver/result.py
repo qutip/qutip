@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 from typing import TypedDict, Any, Callable
+from functools import partial
+import weakref
 from ..core.numpy_backend import np
 from numpy.typing import ArrayLike
 from ..core import Qobj, QobjEvo, expect
@@ -27,6 +29,30 @@ class _QobjExpectEop:
 
     def __call__(self, t, state):
         return expect(self.op, state)
+
+
+class _WeakMethod:
+    """
+    Pickable weak reference to a bound method, called like the method.
+
+    Used for the processors that are methods of the result itself. Storing
+    the bound methods directly would create a reference cycle, so the result
+    could only be freed by the cyclic garbage collector.
+
+    Parameters
+    ----------
+    method : bound method
+        The method to call.
+    """
+
+    def __init__(self, method):
+        self._ref = weakref.WeakMethod(method)
+
+    def __call__(self, *args, **kwargs):
+        return self._ref()(*args, **kwargs)
+
+    def __reduce__(self):
+        return (type(self), (self._ref(),))
 
 
 class ExpectOp:
@@ -126,6 +152,13 @@ class _BaseResult:
             if a processor stores the state it should set ``require_copy`` to
             true.
         """
+        if getattr(f, "__self__", None) is self:
+            f = _WeakMethod(f)
+        elif (
+            isinstance(f, partial)
+            and getattr(f.func, "__self__", None) is self
+        ):
+            f = partial(_WeakMethod(f.func), *f.args, **f.keywords)
         self._state_processors.append(f)
         self._state_processors_require_copy |= requires_copy
 

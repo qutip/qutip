@@ -11,7 +11,7 @@ import scipy.stats
 import warnings
 
 from ..core.numpy_backend import np
-from .result import _BaseResult, _prepare_axes, _decorate_panels
+from .result import _BaseResult, _WeakMethod, _prepare_axes, _decorate_panels
 from ..core import qzero_like
 
 if TYPE_CHECKING:
@@ -368,7 +368,7 @@ class MultiTrajResult(_BaseResult):
     def _post_init(self):
         self._target_ntraj = None
         self._target_tols = None
-        self._early_finish_check = self._no_end
+        self._early_finish_check = _WeakMethod(self._no_end)
 
         self.add_processor(self._increment_traj)
         store_trajectory = self.options["keep_runs_results"]
@@ -467,7 +467,7 @@ class MultiTrajResult(_BaseResult):
         self.stats["end_condition"] = "timeout"
 
         if target_tol is None:
-            self._early_finish_check = self._fixed_end
+            self._early_finish_check = _WeakMethod(self._fixed_end)
             return
 
         num_e_ops = len(self._raw_ops)
@@ -490,7 +490,7 @@ class MultiTrajResult(_BaseResult):
                 "rtol) or a list of (atol, rtol) for each e_ops"
             )
 
-        self._early_finish_check = self._target_tolerance_end
+        self._early_finish_check = _WeakMethod(self._target_tolerance_end)
 
     @property
     def runs_states(self):
