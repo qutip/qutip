@@ -1,1 +1,1 @@
-Add `beam_splitter` and `lossy_thermal_kraus` operators.
+Add ``qutip.optics`` module with ``beam_splitter`` and ``lossy_thermal_kraus``.
