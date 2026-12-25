@@ -477,8 +477,20 @@ def to_choi(q_oper: Qobj) -> Qobj:
 def to_chi(q_oper: Qobj) -> Qobj:
     """
     Converts a Qobj representing a quantum map to a representation as a chi
-    (process) matrix in the Pauli basis, such that the trace of the returned
-    operator is equal to the dimension of the system.
+    (process) matrix in the Pauli basis.
+
+    The returned matrix ``chi`` represents the map ``L`` as::
+
+        L(rho) = sum_{a, b} chi[a, b] * B_a @ rho @ B_b.dag(),
+        B_a = P_a.trans() / d,
+
+    where ``P_a`` runs over the tensor products of the Pauli matrices
+    ``I, X, Y, Z``, with the first subsystem as the most significant index,
+    and ``d`` is the dimension of the Hilbert space. The transpose only
+    changes the sign of each factor of ``Y``. With this normalization, the
+    trace of ``chi`` is ``d**2`` for a trace-preserving map, and
+    ``chi[0, 0] / d**2`` is the process fidelity of the map with the
+    identity map.
 
     Parameters
     ----------

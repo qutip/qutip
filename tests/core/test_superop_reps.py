@@ -4,11 +4,13 @@ Created on Wed May 29 11:23:46 2013
 @author: dcriger
 """
 
+import itertools
+
 import numpy as np
 import pytest
 
 from qutip import (
-    Qobj, basis, identity, sigmax, sigmay, qeye, create, rand_super,
+    Qobj, basis, identity, sigmax, sigmay, sigmaz, qeye, create, rand_super,
     rand_super_bcsz, rand_dm, tensor, super_tensor, kraus_to_choi,
     kraus_to_super, to_super, to_superpauli, superpauli_to_super, to_choi,
     to_kraus, to_chi, to_stinespring, operator_to_vector, vector_to_operator,
@@ -473,3 +475,29 @@ class TestSuperopReps:
             chi_expected, dims=[[[2], [2]], [[2], [2]]], superrep='chi',
         )
         assert (chi_actual - chiq).norm() < tol
+
+    @pytest.mark.parametrize('n_qubits', [1, 2])
+    def test_chi_documented_convention(self, n_qubits):
+        """
+        Superoperator: the chi matrix of a random channel reproduces the
+        channel as sum_{a,b} chi[a, b] B_a rho B_b^dag with
+        B_a = P_a^T / d, and its trace is d**2, as stated in the to_chi
+        docstring and the user guide.
+        """
+        dims = [2] * n_qubits
+        d = 2**n_qubits
+        paulis = [qeye(2), sigmax(), sigmay(), sigmaz()]
+        basis_ops = [
+            tensor(*ps).trans() / d
+            for ps in itertools.product(paulis, repeat=n_qubits)
+        ]
+        channel = rand_super_bcsz(dims, seed=3)
+        chi = to_chi(channel).full()
+        rho = rand_dm(dims, seed=5)
+        reconstructed = sum(
+            chi[a, b] * basis_ops[a] * rho * basis_ops[b].dag()
+            for a in range(d**2)
+            for b in range(d**2)
+        )
+        assert (reconstructed - channel(rho)).norm() < tol
+        assert np.trace(chi) == pytest.approx(d**2)

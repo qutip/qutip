@@ -1528,9 +1528,14 @@ the :math:`\chi`-matrix representation,
     \Lambda(\rho) = \sum_{\alpha,\beta} \chi_{\alpha,\beta} B_{\alpha} \rho B_{\beta}^\dagger,
 
 where :math:`\{B_\alpha\}` is a basis for the space of matrices acting
-on :math:`\mathcal{H}`. In QuTiP, this basis is taken to be the Pauli
-basis :math:`B_\alpha = \sigma_\alpha / \sqrt{2}`. Conversion to the
-:math:`\chi` formalism is handled by the :func:`.to_chi`
+on :math:`\mathcal{H}`. In QuTiP, this basis is built from the Pauli
+matrices as :math:`B_\alpha = \sigma_\alpha^T / d`, where :math:`d` is the
+dimension of :math:`\mathcal{H}` (:math:`d = 2` for a single qubit) and
+:math:`\sigma_\alpha` runs over the tensor products of :math:`I, X, Y, Z`,
+with the first subsystem as the most significant index. The transpose only
+changes the sign of each factor of :math:`Y`. With this normalization,
+:math:`\operatorname{Tr} \chi = d^2` for a trace-preserving map.
+Conversion to the :math:`\chi` formalism is handled by the :func:`.to_chi`
 function.
 
 .. testcode:: [states]
@@ -1551,12 +1556,14 @@ function.
      [0.1+0.j  0. +0.j  0. +0.j  0.1+0.j ]]
 
 
-One convenient property of the :math:`\chi` matrix is that the average
-gate fidelity with the identity map can be read off directly from
-the :math:`\chi_{00}` element:
+One convenient property of the :math:`\chi` matrix is that the process
+fidelity with the identity map can be read off directly from
+the :math:`\chi_{00}` element, as :math:`\chi_{00} / d^2`. The average gate
+fidelity then follows as :math:`(d F_{\text{pro}} + 1) / (d + 1)`:
 
 .. testcode:: [states]
 
+    np.testing.assert_almost_equal(process_fidelity(S), 0.925)
     np.testing.assert_almost_equal(average_gate_fidelity(S), 0.9499999999999998)
 
     print(chi[0, 0] / 4)
@@ -1568,8 +1575,8 @@ the :math:`\chi_{00}` element:
 
     (0.925+0j)
 
-Here, the factor of 4 comes from the dimension of the underlying
-Hilbert space :math:`\mathcal{H}`. As with the superoperator
+Here, the factor of 4 is :math:`d^2`, the square of the dimension of the
+underlying Hilbert space :math:`\mathcal{H}`. As with the superoperator
 and Choi representations, the :math:`\chi` representation is
 denoted by the :attr:`.Qobj.superrep`, such that :func:`.to_super`,
 :func:`.to_choi`, :func:`.to_kraus`,
