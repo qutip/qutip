@@ -75,7 +75,8 @@ class TestFloquet:
         T = 2 * np.pi
         psi0 = rand_ket(N, seed=random_generator)
         tlist = np.linspace(0, 10, 11)
-        states_se = sesolve(H, psi0, tlist).states
+        options = {"atol": 1e-10, "rtol": 1e-8}
+        states_se = sesolve(H, psi0, tlist, options=options).states
         states_fse = fsesolve(H, psi0, tlist, T=T).states
         for state_se, state_fse in zip(states_se, states_fse):
             assert state_se.overlap(state_fse) == pytest.approx(1., abs=5e-5)
