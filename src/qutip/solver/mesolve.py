@@ -52,6 +52,9 @@ def mesolve(
     This allows the solution of master equations that are not in standard
     Lindblad form.
 
+    See :ref:`master-master` in the user guide for the Lindblad master
+    equation and the approximations under which it applies.
+
     **Time-dependent operators**
 
     For time-dependent problems, ``H`` and ``c_ops`` can be a :obj:`.QobjEvo`
