@@ -60,7 +60,9 @@ def brmesolve(
         and the corresponding bath spectra.
 
         a_op : :obj:`.Qobj`, :obj:`.QobjEvo`, :obj:`.QobjEvo` compatible format
-            The operator coupling to the environment. Must be hermitian.
+            The operator coupling to the environment.
+            Must be hermitian, except when spectra is a
+            :class:`.FermionicEnvironment`.
 
         spectra : :obj:`.Coefficient`, str, func, Environment
             The corresponding bath spectra.
@@ -213,7 +215,9 @@ class BRSolver(Solver):
         and the corresponding bath spectra.
 
         a_op : :obj:`.Qobj`, :obj:`.QobjEvo`
-            The operator coupling to the environment. Must be hermitian.
+            The operator coupling to the environment.
+            Must be hermitian, except when spectra is a
+            :class:`.FermionicEnvironment`.
 
         spectra : :obj:`.Coefficient`, :obj:`.Environment`
             The corresponding bath spectra. As a `Coefficient` using an 'w'
