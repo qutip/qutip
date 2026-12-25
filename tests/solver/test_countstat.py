@@ -120,6 +120,30 @@ def test_three_cumulants(method):
     np.testing.assert_allclose(noise_num[0,0,0], noise_ana, atol=1e-4)
     np.testing.assert_allclose(skw_num[0,0], skewness_ana, atol=1e-4)
 
+
+@pytest.mark.parametrize("method", ["pinv", "direct"])
+def test_noise_default_rhoss(method):
+    """Counting statistics: the dissipation of the c_ops is already in L and
+    should not be added again to compute the steady state"""
+    Gamma_r = 0.5
+    Gamma_l = 0.1
+
+    d = qutip.destroy(2)
+    c_in = np.sqrt(Gamma_l) * d.dag()
+    c_out = np.sqrt(Gamma_r) * d
+    L = qutip.liouvillian(0 * d.dag() * d, [c_in, c_out])
+
+    # Only one of the two collapse operators is monitored.
+    current, noise, skewness = qutip.countstat_current_noise(
+        L, [c_out], method=method
+    )
+
+    expected = compute_analytical_cumulants(Gamma_r, Gamma_l)
+    np.testing.assert_allclose(current[0], expected[0], atol=1e-6)
+    np.testing.assert_allclose(noise[0, 0, 0], expected[1], atol=1e-6)
+    np.testing.assert_allclose(skewness[0, 0], expected[2], atol=1e-6)
+
+
 @pytest.mark.parametrize("method", ["pinv", "direct"])
 def test_accepts_enr(method):
     a1, a2 = qutip.enr_destroy([3, 2], 2)

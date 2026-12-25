@@ -1,0 +1,1 @@
+Fix `countstat_current_noise` counting the dissipation of `c_ops` twice when `rhoss` is not given.
