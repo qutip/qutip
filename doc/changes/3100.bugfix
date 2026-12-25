@@ -1,0 +1,1 @@
+Fixed ``Bloch.clear()`` not resetting ``_inner_point_color``, preventing point colors specified before ``clear()`` from being applied to points added afterwards.
