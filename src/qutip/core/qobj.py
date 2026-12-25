@@ -94,6 +94,22 @@ def _latex_complex(x):
     return "(" + _latex_real(x.real) + sign + _latex_real(abs(x.imag)) + "j)"
 
 
+def _latex_display_array(data, rows, cols):
+    """
+    Return the entries of ``data`` that the LaTeX representation shows.
+
+    Only the rows and columns listed in ``rows`` and ``cols`` (ignoring the
+    ``None`` entries that mark a truncation) are extracted, so that a large
+    sparse matrix is never converted to a full dense array.
+    """
+    row_ids = [row for row in rows if row is not None]
+    col_ids = [col for col in cols if col is not None]
+    if isinstance(data, _data.Dense):
+        return data.to_array()[np.ix_(row_ids, col_ids)]
+    sparse = data.as_scipy().tocsr()
+    return sparse[row_ids, :][:, col_ids].toarray()
+
+
 def _latex_row(row, cols, data):
     if row is None:
         bits = (r"\ddots" if col is None else r"\vdots" for col in cols)
@@ -733,8 +749,23 @@ class Qobj:
             cols += list(range(n_cols - half_length, n_cols))
         # Make the data array.
         data = r'$$\left(\begin{array}{cc}'
-        data += r"\\".join(_latex_row(row, cols, self.data.to_array())
-                           for row in rows)
+        array = _latex_display_array(self.data, rows, cols)
+        # Map the original indices onto the extracted array, keeping the
+        # ``None`` markers that stand for truncated rows and columns.
+        row_map = {
+            row: i for i, row in enumerate(r for r in rows if r is not None)
+        }
+        col_map = {
+            col: i for i, col in enumerate(c for c in cols if c is not None)
+        }
+        data += r"\\".join(
+            _latex_row(
+                None if row is None else row_map[row],
+                [None if col is None else col_map[col] for col in cols],
+                array,
+            )
+            for row in rows
+        )
         data += r'\end{array}\right)$$'
         return self._str_header() + data
 

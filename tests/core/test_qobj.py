@@ -1576,3 +1576,45 @@ def test_repr_latex_scientific_notation():
 
     assert r"\times" in latex
     assert "\t" not in latex
+
+
+def _latex_body(q):
+    """The LaTeX matrix itself, without the header that names the data type."""
+    latex = q._repr_latex_()
+    return latex[latex.index("$$"):]
+
+
+@pytest.mark.parametrize("dtype", ["CSR", "Dia"])
+def test_repr_latex_sparse_does_not_densify(dtype):
+    """
+    Displaying a large sparse Qobj must not build the full dense matrix
+    (gh-3202).  A 3000x3000 dense complex128 array needs about 144 MB, so a
+    much smaller allocation peak shows that only the displayed entries were
+    read.
+    """
+    import tracemalloc
+
+    q = qutip.qeye(3000).to(dtype)
+    tracemalloc.start()
+    try:
+        tracemalloc.reset_peak()
+        body = _latex_body(q)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+
+    assert r"\ddots" in body
+    assert peak < 20 * 1024 ** 2
+
+
+@pytest.mark.parametrize("dtype", ["CSR", "Dia"])
+@pytest.mark.parametrize("shape", [
+    (1, 1), (1, 14), (14, 1), (3, 25), (25, 3), (9, 10), (10, 10),
+    (11, 11), (12, 7), (7, 12), (20, 20),
+])
+def test_repr_latex_sparse_matches_dense(dtype, shape):
+    rng = np.random.default_rng(3202)
+    dense = qutip.Qobj(
+        rng.normal(size=shape) + 1j * rng.normal(size=shape)
+    ).to("dense")
+    assert _latex_body(dense.to(dtype)) == _latex_body(dense)
