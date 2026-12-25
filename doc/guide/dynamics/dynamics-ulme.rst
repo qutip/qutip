@@ -124,6 +124,10 @@ becomes
 which only requires diagonalizing H once, rather than solving an ODE for every
 jump operator. This is the basis of the ``"eigen"`` construction method
 discussed below.
+The same jump-operator structure was proposed earlier in the Position and Energy
+Resolving Lindblad (PERLind) approach [Kirsanskas18]_, which also treats driven
+systems by keeping these operators fixed and adding the driving terms to the
+Hamiltonian.
 
 Universal Lindblad Equation in QuTiP
 ====================================
