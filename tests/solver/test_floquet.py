@@ -355,3 +355,15 @@ def test_fsesolve_fallback(random_generator):
     ffstate = fmmesolve(H, psi0, [0, 1], T=1.).final_state
     fstate = sesolve(H, psi0, [0, 1], options={"atol": 1e-9}).final_state
     assert (ffstate - fstate).norm() < 1e-5
+
+
+def test_floquet_A_matrix_tiny_delta():
+    from qutip.core import data as _data
+    from qutip.solver.floquet import _floquet_A_matrix
+
+    delta = np.array([[[0.0], [1e-16]], [[-1e-16], [0.0]]])
+    gamma = {0: _data.Dense(np.ones((2, 2)))}
+    A = _floquet_A_matrix(delta, gamma, 1.0).to_array()
+
+    assert np.all(np.isfinite(A))
+    assert A[0, 1].real == pytest.approx(1 + 2 / np.expm1(1e-16), rel=1e-12)

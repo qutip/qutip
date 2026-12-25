@@ -17,6 +17,7 @@ from numpy.typing import ArrayLike
 from qutip.core import data as _data
 from qutip.core.data import Data
 from qutip import Qobj, QobjEvo
+from ..utilities import n_thermal
 from .propagator import Propagator
 from .mesolve import MESolver
 from .solver_base import Solver
@@ -425,9 +426,9 @@ def _floquet_A_matrix(delta, gamma, w_th):
     kmax = (delta.shape[2] - 1) // 2
 
     if w_th > 0.0:
-        deltap = np.copy(delta)
-        deltap[deltap == 0.0] = np.inf
-        thermal = 1.0 / (np.exp(np.abs(deltap) / w_th) - 1.0)
+        # n_thermal uses expm1, so tiny |delta| does not divide by zero.
+        # It returns 0 where delta == 0.
+        thermal = n_thermal(np.abs(delta), w_th)
         thermal = [_data.Dense(thermal[:, :, k]) for k in range(2 * kmax + 1)]
 
         gamma_kk = _data.add(gamma[0], gamma[0].transpose())
