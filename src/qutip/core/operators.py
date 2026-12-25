@@ -501,7 +501,9 @@ def destroy(N: int, offset: int = 0, *, dtype: LayerType = None) -> Qobj:
     if not isinstance(N, (int, np.integer)):  # raise error if N not integer
         raise ValueError("Hilbert space dimension must be integer value")
     data = np.sqrt(np.arange(offset+1, N+offset, dtype=complex))
-    return qdiags(data, 1, dtype=dtype)
+    # Pass the diagonal inside a list: for N=1 it is empty, and an empty
+    # array on its own would be read as no diagonals at all.
+    return qdiags([data], 1, dtype=dtype)
 
 
 def create(N: int, offset: int = 0, *, dtype: LayerType = None) -> Qobj:
@@ -540,7 +542,9 @@ def create(N: int, offset: int = 0, *, dtype: LayerType = None) -> Qobj:
     if not isinstance(N, (int, np.integer)):  # raise error if N not integer
         raise ValueError("Hilbert space dimension must be integer value")
     data = np.sqrt(np.arange(offset+1, N+offset, dtype=complex))
-    return qdiags(data, -1, dtype=dtype)
+    # Pass the diagonal inside a list: for N=1 it is empty, and an empty
+    # array on its own would be read as no diagonals at all.
+    return qdiags([data], -1, dtype=dtype)
 
 
 def fdestroy(n_sites: int, site, dtype: LayerType = None) -> Qobj:
