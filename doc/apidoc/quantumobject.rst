@@ -40,6 +40,13 @@ Quantum Operators
     :members: charge, commutator, create, destroy, displace, fcreate, fdestroy, jmat, num, qeye, identity, momentum, phase, position, qdiags, qutrit_ops, qzero, sigmam, sigmap, sigmax, sigmay, sigmaz, spin_Jx, spin_Jy, spin_Jz, spin_Jm, spin_Jp, squeeze, squeezing, tunneling, qeye_like, qzero_like
 
 
+Quantum Optics
+==============
+
+.. automodule:: qutip.core.optics
+    :members: beam_splitter, lossy_thermal_kraus
+
+
 Quantum Gates
 =============
 
