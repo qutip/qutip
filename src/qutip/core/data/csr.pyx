@@ -897,6 +897,10 @@ def diags(diagonals, offsets=None, shape=None):
             #   diags([1, 2, 3], 0)
             # with a single diagonal and offset.
             diagonals = [diagonals]
+        elif not diagonals and offsets is not None and np.ndim(offsets) == 0:
+            # A single empty diagonal, e.g. `diags([], 1, shape=(1, 1))` for
+            # the superdiagonal of a 1x1 matrix, as in `destroy(1)`.
+            diagonals = [diagonals]
     except TypeError:
         raise TypeError("diagonals must be a list of arrays of complex") from None
     if offsets is None:

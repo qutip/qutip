@@ -71,6 +71,10 @@ shape = [4, 4], type = oper, isherm = False
     offsets = [0] if offsets is None else offsets
     if not isinstance(offsets, list):
         offsets = [offsets]
+        if len(diagonals) == 0:
+            # A single offset goes with a single diagonal, even an empty one,
+            # e.g. the superdiagonal of a 1x1 matrix in ``destroy(1)``.
+            diagonals = [diagonals]
     if len(offsets) == 1 and offsets[0] != 0:
         isherm = False
         isunitary = False

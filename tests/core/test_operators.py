@@ -106,6 +106,19 @@ def test_diagonal_operators(oper_func, diag, offset, args):
     assert oper == qutip.Qobj(np.diag(diag, offset))
 
 
+@pytest.mark.parametrize('oper_func', [
+    qutip.destroy, qutip.create, qutip.position, qutip.momentum,
+], ids=["destroy", "create", "position", "momentum"])
+def test_operators_single_level(oper_func):
+    # The off-diagonals of a 1x1 matrix are empty.
+    assert oper_func(1) == qutip.Qobj([[0]])
+
+
+def test_jmat_spin_zero():
+    for oper in qutip.jmat(0) + (qutip.jmat(0, '+'), qutip.jmat(0, '-')):
+        assert oper == qutip.Qobj([[0]])
+
+
 @pytest.mark.parametrize(['diagonals', 'expected'], [
     pytest.param([1, 1], True, id="unitary"),
     pytest.param([1j, -1j], True, id="unitary_phase"),
