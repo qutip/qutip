@@ -310,4 +310,34 @@ following options:
   module.
 * Use ``"serial"`` if the calculation does not need to run in parallel.
 
+.. _parallel-lambda-troubleshooting:
+
+Lambda functions in time-dependent operators
+--------------------------------------------
+
+The ``"parallel"`` backend sends the system to the workers with :mod:`pickle`,
+which stores a function by its name. A lambda function, or a function defined
+inside another function, has no name the workers can look up, so a solver
+using a coefficient built from one fails with a ``PicklingError``:
+
+.. code-block:: python
+
+    H = [qutip.num(5), [qutip.create(5), lambda t: np.sin(t)]]
+    qutip.mcsolve(H, psi0, tlist, c_ops, options={"map": "parallel"})
+    # PicklingError: Can't pickle <function <lambda> ...>
+
+To fix this, either define the coefficient as a regular function at the top
+level of a module or script:
+
+.. code-block:: python
+
+    def drive(t):
+        return np.sin(t)
+
+    H = [qutip.num(5), [qutip.create(5), drive]]
+
+or use the ``"loky"`` backend, which can serialize lambda functions, with
+``options={"map": "loky"}``. String coefficients, such as ``"sin(t)"``, also
+work with the ``"parallel"`` backend.
+
 
