@@ -350,6 +350,24 @@ cdef inline long long _moved(long long position, long long[:] sizes,
 
 @cython.cdivision(True)
 cpdef CSR tensor_csr(CSR matrix, object shape, object order, object out_shape):
+    # The loops below do not check bounds, so validate the arguments first.
+    # Python integers are used for the sizes, which can exceed a C int.
+    n_elements = int(matrix.shape[0]) * int(matrix.shape[1])
+    if sorted(order) != list(range(len(shape))):
+        raise ValueError(
+            f"order {tuple(order)} is not a permutation of the "
+            f"{len(shape)} axes of shape {tuple(shape)}"
+        )
+    if int(np.prod([int(n) for n in shape], dtype=object)) != n_elements:
+        raise ValueError(
+            f"shape {tuple(shape)} does not match a matrix of shape "
+            f"{matrix.shape}"
+        )
+    if len(out_shape) != 2 or int(out_shape[0]) * int(out_shape[1]) != n_elements:
+        raise ValueError(
+            f"out_shape {tuple(out_shape)} does not match a matrix of shape "
+            f"{matrix.shape}"
+        )
     cdef long long[:] sizes = np.array(shape, dtype=np.int64)
     # Stride of each input axis in the transposed tensor.
     cdef long long[:] strides = np.empty(sizes.shape[0], dtype=np.int64)
