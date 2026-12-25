@@ -13,6 +13,7 @@ from qutip import (
     destroy,
     CoreOptions,
     rand_herm,
+    rand_unitary,
     coefficient,
     Coefficient,
     QobjEvo,
@@ -302,6 +303,56 @@ def test_solve_interface(random_generator):
 
     with CoreOptions(atol=tol, rtol=tol):
         assert dy_results.states[40] == results.states[40]
+
+
+@pytest.mark.parametrize("eigen", [False, True], ids=["diag", "eigen"])
+@pytest.mark.parametrize("H_0", [
+    sigmaz() + 0.3 * sigmax(),
+    tensor(sigmaz(), qeye(2)) + 0.3 * tensor(sigmax(), sigmax()),
+], ids=["2x2", "4x4"])
+def test_operator_initial_state(H_0, eigen):
+    X = qeye_like(H_0) - H_0
+    drives = [(X, 5.0, "cos")]
+    psi0 = rand_unitary(H_0.dims[0], seed=1)
+    tlist = [0, 0.37, 1.0, 1.55]
+
+    dy_results = dysolve(
+        H_0, drives, psi0, tlist,
+        options={"step_size": 0.1, "order": 6, "eigen": eigen},
+    )
+    results = sesolve(
+        H_0 + _drive2QobjEvo(drives[0]), psi0, tlist,
+        options={"atol": 1e-12, "rtol": 1e-12},
+    )
+
+    for dy_state, state in zip(dy_results.states, results.states):
+        assert dy_state._dims == psi0._dims
+        with CoreOptions(atol=1e-8, rtol=1e-8):
+            assert dy_state == state
+
+
+@pytest.mark.parametrize("eigen", [False, True], ids=["diag", "eigen"])
+def test_non_square_initial_state(eigen):
+    # Two kets evolved together, as the columns of a 4x2 operator
+    H_0 = tensor(sigmaz(), qeye(2)) + 0.3 * tensor(sigmax(), sigmax())
+    drive = (tensor(sigmax(), qeye(2)), 5.0, "cos")
+    kets = rand_unitary([2, 2], seed=1).full()[:, :2]
+    psi0 = Qobj(kets, dims=[[2, 2], [2]])
+    tlist = [0, 0.37, 1.0]
+
+    dy_results = dysolve(
+        H_0, [drive], psi0, tlist,
+        options={"step_size": 0.1, "order": 6, "eigen": eigen},
+    )
+    results = sesolve(
+        H_0 + _drive2QobjEvo(drive), psi0, tlist,
+        options={"atol": 1e-12, "rtol": 1e-12},
+    )
+
+    for dy_state, state in zip(dy_results.states, results.states):
+        assert dy_state._dims == psi0._dims
+        with CoreOptions(atol=1e-8, rtol=1e-8):
+            assert dy_state == state
 
 
 def test_envelopes_multiple_drives():
