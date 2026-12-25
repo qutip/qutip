@@ -514,6 +514,71 @@ class Test_dnorm:
         assert A.iscptp
         assert dnorm(A, sparse=sparse) == pytest.approx(1, abs=1e-7)
 
+    @staticmethod
+    def _random_kraus(in_dims, out_dims, random_generator, n_kraus=2):
+        """Kraus operators of a random CPTP map from in_dims to out_dims."""
+        d_in, d_out = int(np.prod(in_dims)), int(np.prod(out_dims))
+        G = (
+            random_generator.normal(size=(n_kraus * d_out, d_in))
+            + 1j * random_generator.normal(size=(n_kraus * d_out, d_in))
+        )
+        V, _ = np.linalg.qr(G)  # isometry, so the map is trace preserving
+        return [
+            Qobj(V[k * d_out:(k + 1) * d_out], dims=[out_dims, in_dims])
+            for k in range(n_kraus)
+        ]
+
+    @pytest.mark.parametrize(["in_dims", "out_dims"], [
+        pytest.param([2], [3], id="2->3"),
+        pytest.param([3], [2], id="3->2"),
+        pytest.param([2, 2], [3], id="2x2->3"),
+    ])
+    def test_nonsquare_against_embedding(
+        self, in_dims, out_dims, sparse, random_generator
+    ):
+        """
+        The diamond norm of a map between spaces of different dimensions
+        equals that of the square map which embeds it in the larger space:
+        rho -> V S(P rho P^dag) V^dag, with P and V the canonical inclusions.
+        """
+        kraus_A = self._random_kraus(in_dims, out_dims, random_generator)
+        kraus_B = self._random_kraus(in_dims, out_dims, random_generator)
+        dim = max(int(np.prod(in_dims)), int(np.prod(out_dims)))
+
+        def embed(kraus):
+            out = []
+            for op in kraus:
+                padded = np.zeros((dim, dim), dtype=complex)
+                padded[:op.shape[0], :op.shape[1]] = op.full()
+                out.append(Qobj(padded))
+            return out
+
+        nonsquare = dnorm(
+            kraus_to_choi(kraus_A), kraus_to_choi(kraus_B), sparse=sparse
+        )
+        square = dnorm(
+            kraus_to_choi(embed(kraus_A)), kraus_to_choi(embed(kraus_B)),
+            sparse=sparse,
+        )
+        assert 0 <= nonsquare <= 2 + 1e-7
+        assert nonsquare == pytest.approx(square, abs=1e-6)
+
+    @pytest.mark.parametrize(["in_dims", "out_dims"], [
+        pytest.param([2], [3], id="2->3"),
+        pytest.param([2, 2], [3], id="2x2->3"),
+    ])
+    def test_nonsquare_cptp_solved(
+        self, in_dims, out_dims, sparse, random_generator
+    ):
+        """Solving the SDP for a non-square CPTP map gives one."""
+        A = kraus_to_choi(
+            self._random_kraus(in_dims, out_dims, random_generator)
+        )
+        assert (
+            dnorm(A, force_solve=True, sparse=sparse)
+            == pytest.approx(1, abs=1e-6)
+        )
+
 
 @pytest.mark.skipif(cvxpy is None, reason="Requires cvxpy")
 @pytest.mark.parametrize("dim", [2, 3, 4])
