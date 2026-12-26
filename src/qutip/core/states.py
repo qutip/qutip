@@ -1195,13 +1195,17 @@ def spin_state(
     """
     dtype = _data._parse_default_dtype(dtype, "dense")
     J = 2*j + 1
+    k = j - m
+    if not (abs(k - round(k)) < 1e-10 and 0 <= round(k) <= 2*j):
+        raise ValueError(f"m must be one of -j, -j+1, ..., j; got j={j}, m={m}")
+    k = int(round(k))
 
     if type == 'ket':
-        return basis(int(J), int(j - m), dtype=dtype)
+        return basis(int(J), k, dtype=dtype)
     elif type == 'bra':
-        return basis(int(J), int(j - m), dtype=dtype).dag()
+        return basis(int(J), k, dtype=dtype).dag()
     elif type == 'dm':
-        return fock_dm(int(J), int(j - m), dtype=dtype)
+        return fock_dm(int(J), k, dtype=dtype)
     else:
         raise ValueError(f"Invalid value keyword argument type='{type}'")
 
