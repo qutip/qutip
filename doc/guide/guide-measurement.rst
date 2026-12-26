@@ -255,14 +255,14 @@ distribution of the outcomes exactly in a single line:
    array([-1., 1.])
 
    >>> eigenstates # doctest: +NORMALIZE_WHITESPACE
-   array([Quantum object: dims = [[2], [1]], shape = (2, 1), type = ket
+   array([Quantum object: dims = [[2], [2]], shape = (2, 2), type = oper, isherm = True
    Qobj data =
-   [[ 0.70710678]
-    [-0.70710678]],
-          Quantum object: dims = [[2], [1]], shape = (2, 1), type = ket
+   [[ 0.5 -0.5]
+    [-0.5  0.5]],
+          Quantum object: dims = [[2], [2]], shape = (2, 2), type = oper, isherm = True
    Qobj data =
-   [[0.70710678]
-    [0.70710678]]], dtype=object)
+   [[0.5 0.5]
+    [0.5 0.5]]], dtype=object)
 
    >>> probabilities  # doctest: +NORMALIZE_WHITESPACE
    [0.5000000000000001, 0.4999999999999999]
@@ -272,20 +272,28 @@ when called with a single observable:
 
 - `eigenvalues` is an array of eigenvalues of the measurement operator, i.e.
   a list of the possible measurement results. In our example
-  the value is `array([-1., -1.])`.
+  the value is `array([-1., 1.])`.
 
-- `eigenstates` is an array of the eigenstates of the measurement operator, i.e.
-  a list of the possible final states after the measurement is complete.
-  Each element of the array is a :obj:`.Qobj`.
+- `eigenstates` is an array of the projectors onto the eigenstates of the
+  measurement operator, i.e. a list of the possible projection operators
+  corresponding to each measurement outcome. Each element of the array is a
+  :obj:`.Qobj` of type `oper`.
 
 - `probabilities` is a list of the probabilities of each measurement result.
   In our example the value is `[0.5, 0.5]` since the `up` state has equal
   probability of being measured to be in the left (`-1.0`) or
   right (`1.0`) eigenstates.
 
+.. note::
+
+   Outcomes with probability below the tolerance ``tol`` are omitted
+   from all three returned lists. For example, measuring ``sigmaz`` on
+   the spin-up state ``basis(2, 0)`` returns only the ``+1.0`` outcome,
+   since the ``-1.0`` outcome has zero probability.
+
 All three lists are in the same order -- i.e. the first eigenvalue is
-`eigenvalues[0]`, its corresponding eigenstate is `eigenstates[0]`, and
-its probability is `probabilities[0]`, and so on.
+`eigenvalues[0]`, the projector onto its corresponding eigenstate is
+`eigenstates[0]`, and its probability is `probabilities[0]`, and so on.
 
 .. note::
 
