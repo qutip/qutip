@@ -1,0 +1,1 @@
+Fix ``Qobj.istp`` and ``Qobj.iscptp`` for channels in the chi representation.
