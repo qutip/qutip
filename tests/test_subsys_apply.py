@@ -2,7 +2,7 @@ from numpy.linalg import norm
 
 from qutip import (
     Qobj, tensor, vector_to_operator, operator_to_vector, kraus_to_super,
-    subsystem_apply, rand_dm, rand_unitary,
+    subsystem_apply, rand_dm, rand_unitary, bell_state, qeye, to_choi, to_chi,
 )
 from qutip.random_objects import rand_kraus_map
 
@@ -14,6 +14,11 @@ class TestSubsysApply(object):
     The four tests below determine whether efficient numerics, naive numerics
     and semi-analytic results are identical.
     """
+
+    def test_identity_channel_representations(self):
+        rho = bell_state().proj()
+        for channel in (to_choi(qeye(2)), to_chi(qeye(2))):
+            assert subsystem_apply(rho, channel, [True, False]) == rho
 
     def test_SimpleSingleApply(self, random_generator):
         """
