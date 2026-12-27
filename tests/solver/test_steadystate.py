@@ -385,3 +385,16 @@ def test_np_convergence_prop():
             propagator_max_iter=1, propagator_T=0.1
         )
     assert "Did not converge" in str(err.value)
+
+
+@pytest.mark.parametrize("tol", [1e-4, 1e-6, 1e-8])
+def test_propagator_tol(tol):
+    # The steady state is the ground state. The start state is so close to it
+    # that the square of the first step is already smaller than the tolerance.
+    a = qutip.destroy(2)
+    start = qutip.Qobj(np.diag([1 - tol**0.5, tol**0.5]))
+    rho_ss = qutip.steadystate(
+        a.dag() * a, [np.sqrt(0.05) * a],
+        method="propagator", rho=start, propagator_tol=tol
+    )
+    np.testing.assert_allclose(rho_ss.full(), np.diag([1, 0]), atol=2 * tol)
