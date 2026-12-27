@@ -349,7 +349,7 @@ class TestEvolution:
 
         H_eff, c_ops = UL_transform(H, (c_op, env), options=options)
         result_transform = qutip.mcsolve(
-            H_eff, rho0, tlist, c_ops=c_ops, e_ops=e_ops, ntraj=100
+            H_eff, rho0, tlist, c_ops=c_ops, e_ops=e_ops, ntraj=400
         )
         result_solver = ulmesolve(
             H, rho0, tlist, (c_op, env), e_ops=e_ops, options=options
