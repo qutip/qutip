@@ -27,6 +27,17 @@ class TestLogarithmicNegativity:
         logneg = qutip.logarithmic_negativity(V, g=g)
         np.testing.assert_allclose(logneg, 2 * r, atol=1e-12)
 
+    def test_strongly_squeezed_thermal_state(self):
+        # In hbar=1 units both symplectic eigenvalues are 1.
+        # After partial transposition they are 2**-14 and 2**14.
+        # All entries are exactly representable.
+        a = 2**14 + 2**-14
+        c = 2**14 - 2**-14
+        V = np.array([[a, 0, c, 0], [0, a, 0, -c],
+                      [c, 0, a, 0], [0, -c, 0, a]])
+        logneg = qutip.logarithmic_negativity(V, g=1)
+        np.testing.assert_allclose(logneg, 13 * np.log(2), rtol=1e-9)
+
     # The vacuum sits exactly on the separability boundary, so only use
     # values of g for which the arithmetic is exact.
     @pytest.mark.parametrize("g", [1, 2, 0.5])
