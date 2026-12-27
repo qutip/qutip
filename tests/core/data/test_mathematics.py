@@ -244,10 +244,32 @@ def test_expm_csr_stored_small_off_diagonal(off_diagonal):
     np.testing.assert_allclose(result, expected, atol=1e-12)
 
 
+def _logm_input(shape, fortran, gen):
+    # The shift gives the eigenvalues a positive real part.  The logarithm
+    # jumps at the negative real axis and SciPy warns about its accuracy when
+    # two eigenvalues are close to each other on both sides of this axis.
+    mat = random_data.random_dense(shape, fortran, gen)
+    return mat + data.identity_like(mat) * 10
+
+
 class TestLogm(mixin.TestLogm):
     specialisations = [
         pytest.param(data.logm_dense, Dense, Dense),
     ]
+
+    correct_cases = {
+        Dense:
+            lambda shape: [
+                pytest.param(
+                    lambda gen: _logm_input(shape, True, gen),
+                    id="Fortran"
+                ),
+                pytest.param(
+                    lambda gen: _logm_input(shape, False, gen),
+                    id="C"
+                ),
+            ],
+    }
 
 
 class TestSqrtm(mixin.TestSqrtm):
