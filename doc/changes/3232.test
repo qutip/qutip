@@ -1,0 +1,1 @@
+Shifted the random matrices of TestLogm so that SciPy does not warn about the accuracy of the logarithm.
