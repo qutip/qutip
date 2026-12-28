@@ -210,6 +210,18 @@ class Dysolve:
         else:
             return oper
 
+    def _state_to_eigenbasis(self, state0):
+        """Data of the initial state in the basis used by the solver."""
+        if self.options["eigen"]:
+            return self._basis.dag().data @ state0.data
+        return state0.data
+
+    def _state_from_eigenbasis(self, data, state0):
+        """Output state in the original basis, with the dims of ``state0``."""
+        if self.options["eigen"]:
+            data = self._basis.data @ data
+        return Qobj(data, dims=[self._dims[0], state0._dims[1]])
+
     def propagator(
         self, t_f: float, t_i: float = 0.0, *, args: dict[str, Any] = None
     ) -> Qobj:
@@ -351,7 +363,7 @@ class Dysolve:
 
         t_state = tlist[0]
 
-        state = self._transform(state0, inverse=True).data
+        state = self._state_to_eigenbasis(state0)
 
         for t in tlist[1:]:
             time_diff = t - t_state
@@ -370,12 +382,7 @@ class Dysolve:
                 )
             else:
                 state_t = state
-            results.add(
-                t,
-                self._transform(
-                    Qobj(state_t, dims=[self._Ddims[0], [1]]), inverse=False
-                ),
-            )
+            results.add(t, self._state_from_eigenbasis(state_t, state0))
 
         return results
 
