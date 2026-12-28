@@ -254,7 +254,7 @@ MPI installation and scheduler.
 
 Below, we provide an example batch script that can be submitted to a SLURM workload manager. The authors of this guide
 used this script to perform a parallel calculation on 500 CPUs distributed over 5 nodes of the supercomputer
-`HOKUSAI <https://www.r-ccs.riken.jp/exhibit_contents/SC20/hokusai.html>`_, using the `MPICH <https://www.mpich.org>`_
+HOKUSAI, using the `MPICH <https://www.mpich.org>`_
 implementation of the MPI standard. However, one should expect that adjustments to the script are required depending
 on the available MPI implementations and their versions, as well as the workload manager and its version and configuration.
 
