@@ -1234,8 +1234,11 @@ class Qobj:
         elif self.issuper or self.isoper:
             dims = self.dims
             data = self.data
-        elif self.isket:
-            return _ptrace_specialization_kets(self, sel)
+        elif self.isket and isinstance(self.data, (_data.Dense, _data.CSR)):
+            # The faster einsum version works on NumPy arrays, so other data
+            # types (e.g. JAX) take the general path below.
+            out = _ptrace_specialization_kets(self, sel)
+            return out.to(dtype) if dtype is not None else out
         else:
             dims = [self.dims[0] if self.isket else self.dims[1]] * 2
             data = _data.project(self.data)

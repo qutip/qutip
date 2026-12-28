@@ -153,3 +153,18 @@ def test_ptrace_ket_specialization_matches_old_implementation(
     """
     A = qutip.rand_ket(dims, seed=random_generator)
     assert A.ptrace(sel) == A.proj().ptrace(sel)
+
+
+@pytest.mark.parametrize('out_dtype', [_data.CSR, _data.Dense, _data.Dia])
+def test_ptrace_ket_dtype(dtype, out_dtype, random_generator):
+    """Kets return the requested dtype, like density matrices."""
+    A = qutip.rand_ket([2, 3, 4], seed=random_generator).to(dtype)
+    out = A.ptrace([0, 2], dtype=out_dtype)
+    assert isinstance(out.data, out_dtype)
+    assert out == expected(A, [0, 2])
+
+
+def test_ptrace_ket_other_data_type(random_generator):
+    """Data types other than Dense and CSR use the general implementation."""
+    A = qutip.rand_ket([2, 3, 4], seed=random_generator).to(_data.Dia)
+    assert A.ptrace([0, 2]) == expected(A, [0, 2])
