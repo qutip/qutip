@@ -80,7 +80,9 @@ def solve_csr_dense(matrix: Union[CSR, Dia], target: Dense, method=None,
 
     options = options.copy()
     M = matrix.as_scipy()
-    if options.pop("csc", False) or (
+    # splu only works with CSC and warns when it has to convert its input. That
+    # warning would be raised as an error below.
+    if options.pop("csc", False) or method == "splu" or (
         isinstance(matrix, Dia) and method != "mkl_spsolve"
     ):
         M = M.tocsc()
