@@ -253,7 +253,10 @@ def logarithmic_negativity(V, g=np.sqrt(2)):
     B = V[2:4, 2:4]
     C = V[0:2, 2:4]
     sigma = np.linalg.det(A) + np.linalg.det(B) - 2 * np.linalg.det(C)
-    nu_ = sigma / 2 - np.sqrt(sigma ** 2 - 4 * np.linalg.det(V)) / 2
+    # Divide the product of the roots by the larger root to avoid
+    # cancellation when the two symplectic eigenvalues differ greatly.
+    det_V = np.linalg.det(V)
+    nu_ = 2 * det_V / (sigma + np.sqrt(sigma ** 2 - 4 * det_V))
     if nu_ < 0.0:
         return 0.0
     nu = np.sqrt(nu_)
