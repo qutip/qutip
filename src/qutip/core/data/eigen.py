@@ -59,17 +59,15 @@ def _eigs_dense(data, isherm, vecs, eigvals, num_large, num_small):
     matrix.
     """
     N = data.shape[0]
-    kwargs = {}
-    if eigvals != 0 and isherm:
-        kwargs['subset_by_index'] = (
-            [0, num_small-1] if num_small else [N-num_large, N-1]
-        )
+    # Solve for all states and keep the requested ones below. For part of the
+    # spectrum LAPACK can fail or return wrong vectors when the eigenvalue 0
+    # is degenerate.
     if vecs:
         driver = eigh if isherm else scipy.linalg.eig
-        evals, evecs = driver(data, **kwargs)
+        evals, evecs = driver(data)
     else:
         driver = eigvalsh if isherm else scipy.linalg.eigvals
-        evals = driver(data, **kwargs)
+        evals = driver(data)
         evecs = None
 
     _zipped = list(zip(evals, range(len(evals))))
@@ -79,7 +77,7 @@ def _eigs_dense(data, isherm, vecs, eigvals, num_large, num_small):
     if vecs:
         evecs = np.array([evecs[:, k] for k in perm]).T
 
-    if not isherm and eigvals > 0:
+    if eigvals > 0:
         if vecs:
             if num_small > 0:
                 evals, evecs = evals[:num_small], evecs[:, :num_small]

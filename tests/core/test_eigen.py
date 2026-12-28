@@ -74,6 +74,27 @@ def test_FewState(rand, sparse, dtype, order, N):
     is_eigen_set(H, spvals, spvecs)
 
 
+@pytest.mark.parametrize(["diagonal", "coupling"], [
+    ([2, 2, 0, 1, 0], [2, 1e-17, 2, 1e-15]),
+    ([2, 2, 1, 0, 0, 1], [2, 5e-16, 1, -1, -1]),
+])
+@pytest.mark.parametrize("order", ['low', 'high'])
+def test_few_states_degenerate_zero(diagonal, coupling, order):
+    # The eigenvalue 0 occurs twice in both operators.
+    H = qutip.Qobj(
+        np.diag(diagonal) + np.diag(coupling, 1) + np.diag(coupling, -1)
+    )
+    for N in range(1, len(diagonal)):
+        vals, vecs = H.eigenstates(sort=order, eigvals=N)
+        states = np.hstack([vec.full() for vec in vecs])
+        np.testing.assert_allclose(
+            H.full() @ states, states * vals, atol=1e-13
+        )
+        np.testing.assert_allclose(
+            states.conj().T @ states, np.eye(N), atol=1e-13
+        )
+
+
 @pytest.mark.parametrize(["sparse", 'dtype'], [
     pytest.param(True, 'csr', id="sparse"),
     pytest.param(False, 'csr', id="sparse2dense"),
