@@ -254,7 +254,7 @@ def countstat_current_noise(L, c_ops, wlist=None, rhoss=None, J_ops=None,
 
     rhoss : :class:`.Qobj` (optional)
         The steadystate density matrix corresponding the system Liouvillian
-        `L`.
+        `L`. If not given, it defaults to ``steadystate(L)``.
 
     wlist : array / list (optional)
         List of frequencies at which to evaluate (if none are given, evaluates
@@ -311,7 +311,8 @@ def countstat_current_noise(L, c_ops, wlist=None, rhoss=None, J_ops=None,
         include cross-correlations between different `J_ops`.
     """
     if rhoss is None:
-        rhoss = steadystate(L, c_ops)
+        # L already contains the dissipation of the c_ops.
+        rhoss = steadystate(L)
 
     if J_ops is None:
         J_ops = [sprepost(c, c.dag()) for c in c_ops]
