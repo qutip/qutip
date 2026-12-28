@@ -1927,9 +1927,8 @@ class Qobj:
         if self.type not in ["super", "oper"]:
             self._iscp = False
         else:
-            # We can test with either Choi or chi, since the basis
-            # transformation between them is unitary and hence preserves
-            # the CP and TP conditions.
+            # The change of basis and positive scaling between Choi and
+            # chi matrices preserve positive semidefiniteness.
             J = (self if self.superrep in ('choi', 'chi')
                  else qutip.to_choi(self))
             # If J isn't hermitian, that could indicate J is not normal,
@@ -1948,14 +1947,9 @@ class Qobj:
         if self.type not in ['super', 'oper']:
             self._istp = False
         else:
-            # Normalize to a super of type choi or chi.
-            # We can test with either Choi or chi, since the basis
-            # transformation between them is unitary and hence
-            # preserves the CP and TP conditions.
-            if self.issuper and self.superrep in ('choi', 'chi'):
-                qobj = self
-            else:
-                qobj = qutip.to_choi(self)
+            # The TP partial trace uses the input/output split of the
+            # Choi matrix, which the Pauli process basis does not preserve.
+            qobj = qutip.to_choi(self)
             # Collapse dims to ignore product structure of underlying spaces
             qobj = Qobj(qobj.data,
                         dims=qobj._dims.collapse(),

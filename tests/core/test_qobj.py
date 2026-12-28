@@ -221,6 +221,15 @@ class TestQobjCPTPCaching:
         channel = qutip.sprepost(qutip.qeye(2), qutip.qeye(2))
         assert_cptp_properties(channel, ishp=True, iscp=True, istp=True, iscptp=True)
 
+    @pytest.mark.parametrize("expected", [True, False])
+    def test_chi_trace_preservation(self, expected):
+        channel = qutip.to_chi(qutip.qeye(2))
+        if not expected:
+            # The map (rho + Y rho Y) / 4 halves the trace.
+            channel = (channel + qutip.to_chi(qutip.sigmay())) / 4
+        assert channel.iscptp == expected
+        assert channel.istp == expected
+
     def test_non_channel(self):
         # 2 * partial_transpose(bell_dm) as a Choi matrix is HP and TP but not
         # CP (it has a negative eigenvalue), so it is not a valid channel.
