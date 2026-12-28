@@ -1,0 +1,1 @@
+Fix `Dysolve.propagator` returning a wrong propagator from 0 after it was called with a nonzero `t_i`.

@@ -251,7 +251,10 @@ class Dysolve:
             self.U = np.eye(len(self._eigenenergies))
 
         dt = self.options["step_size"]
-        if t_i == 0 and abs(t_f - self.t) < abs(t_f - t_i):
+        # The saved propagator starts at 0, so it can only be reused, and
+        # only be replaced, by a propagator that also starts at 0.
+        from_zero = t_i == 0
+        if from_zero and abs(t_f - self.t) < abs(t_f - t_i):
             t_i = self.t
             U = self.U
         else:
@@ -269,8 +272,9 @@ class Dysolve:
                 U = self._get_subprop(t_i - j * dt, -dt) @ U
 
         # We only save propagator at time multiple of step_size
-        self.U = U
-        self.t = t_i + n_steps * dt * np.sign(time_diff)
+        if from_zero:
+            self.U = U
+            self.t = t_i + n_steps * dt * np.sign(time_diff)
 
         remaining = time_diff - n_steps * dt * np.sign(time_diff)
         if abs(remaining) > self.options["a_tol"]:

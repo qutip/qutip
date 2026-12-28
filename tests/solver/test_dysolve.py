@@ -117,6 +117,22 @@ def test_zeroth_order(H_0, t_i, t_f, options):
         assert U == exp
 
 
+@pytest.mark.parametrize("t_i, t_f", [(1.0, 2.05), (0.5, 1.55), (-2.0, -0.95)])
+def test_propagator_from_zero_after_other_start(t_i, t_f):
+    # A propagator from t_i != 0 must not be reused for one starting at 0.
+    H_0 = sigmaz()
+    drives = [(sigmax(), 5.0)]
+    options = {"order": 6, "step_size": 0.1}
+
+    dysolve = Dysolve(H_0, drives, options=options)
+    dysolve.propagator(t_i + 1.0, t_i)
+    U = dysolve.propagator(t_f)
+
+    expected = Dysolve(H_0, drives, options=options).propagator(t_f)
+    with CoreOptions(atol=1e-10, rtol=1e-10):
+        assert U == expected
+
+
 def _drive2QobjEvo(drive):
     if not isinstance(drive, dysolve.Drive):
         drive = dysolve.Drive(*drive)
