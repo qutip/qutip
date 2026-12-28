@@ -562,3 +562,19 @@ def test_spectrum_correlation_fft_lorentzian(t_mode):
     atol_threshold = 1e-2
     # Verify numerical match
     np.testing.assert_allclose(s_fft, s_analytical, atol=atol_threshold)
+
+
+@pytest.mark.parametrize("solver", ["pi", "solve"])
+def test_spectrum_zero_frequency_csr(solver):
+    w0, g = 2 * np.pi, 0.2 * np.pi
+    a = qutip.tensor(qutip.destroy(4), qutip.qeye(2))
+    sm = qutip.tensor(qutip.qeye(4), qutip.sigmam())
+    H = (w0 * a.dag() * a + w0 * sm * sm.dag()
+         + g * (a.dag() * sm.dag() + a * sm))
+    c_ops = [np.sqrt(0.75 * 1.01) * a, np.sqrt(0.75 * 0.01) * a.dag(),
+             np.sqrt(0.25) * sm.dag()]
+    L = qutip.liouvillian(H, c_ops).to("csr")
+    wlist = np.array([0.0, 1.0])
+    expected = qutip.spectrum(L, wlist, [], a.dag(), a, solver="es")
+    result = qutip.spectrum(L, wlist, [], a.dag(), a, solver=solver)
+    np.testing.assert_allclose(result, expected, atol=1e-10)

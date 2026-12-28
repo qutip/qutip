@@ -185,7 +185,12 @@ def _spectrum_pi(L, wlist, a_op, b_op, use_pinv=False):
             # At w == 0., "L - iw" is singular
             MMR = _data.inv(-1.0j * w * I + A)
         else:
-            MMR = Q @ _data.solve(-1.0j * w * I + A, Q)
+            M = -1.0j * w * I + A
+            if np.abs(w) <= settings.core["atol"]:
+                # L is singular at w=0. Adding P makes it invertible
+                # without changing the solution in the range of Q.
+                M = M + P
+            MMR = Q @ _data.solve(M, Q)
 
         spectrum[idx] = -2 * _data.inner_op(bra, MMR, ket).real
     return spectrum
