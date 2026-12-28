@@ -211,11 +211,13 @@ class Dysolve:
             return oper
 
     def _state_to_eigenbasis(self, state0):
+        """Data of the initial state in the basis used by the solver."""
         if self.options["eigen"]:
             return self._basis.dag().data @ state0.data
         return state0.data
 
     def _state_from_eigenbasis(self, data, state0):
+        """Output state in the original basis, with the dims of ``state0``."""
         if self.options["eigen"]:
             data = self._basis.data @ data
         return Qobj(data, dims=[self._dims[0], state0._dims[1]])
