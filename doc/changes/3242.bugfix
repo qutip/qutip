@@ -1,0 +1,1 @@
+Fix `Qobj.ptrace` of a ket ignoring `dtype`, and failing with data types other than Dense and CSR, such as JAX.
