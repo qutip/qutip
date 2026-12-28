@@ -1,3 +1,6 @@
+import gc
+import weakref
+
 import numpy as np
 import pytest
 
@@ -161,6 +164,56 @@ class TestResult:
             "  States saved.",
             ">",
         ])
+
+
+def _num_test_system():
+    return qutip.num(3), qutip.basis(3, 1), [0, 0.1, 0.2], [qutip.destroy(3)]
+
+
+def _mesolve(**options):
+    H, psi, tlist, c_ops = _num_test_system()
+    return qutip.mesolve(H, psi, tlist, c_ops, options=options)
+
+
+def _mcsolve(**kwargs):
+    H, psi, tlist, c_ops = _num_test_system()
+    return qutip.mcsolve(
+        H, psi, tlist, c_ops, e_ops=[H], ntraj=3,
+        options={"progress_bar": False, "map": "serial"}, **kwargs
+    )
+
+
+def _smesolve():
+    H, psi, tlist, c_ops = _num_test_system()
+    return qutip.smesolve(
+        H, psi.proj(), tlist, sc_ops=c_ops, e_ops=[H], ntraj=2,
+        options={
+            "progress_bar": False, "map": "serial",
+            "store_measurement": True,
+        },
+    )
+
+
+@pytest.mark.parametrize("solve", [
+    pytest.param(_mesolve, id="mesolve-states"),
+    pytest.param(
+        lambda: _mesolve(store_states=False, store_final_state=True),
+        id="mesolve-final-state",
+    ),
+    pytest.param(_mcsolve, id="mcsolve"),
+    pytest.param(lambda: _mcsolve(target_tol=0.5), id="mcsolve-target-tol"),
+    pytest.param(_smesolve, id="smesolve-measurement"),
+])
+def test_result_does_not_form_reference_cycle(solve):
+    gc_was_enabled = gc.isenabled()
+    gc.disable()
+    try:
+        reference = weakref.ref(solve())
+        assert reference() is None
+    finally:
+        if gc_was_enabled:
+            gc.enable()
+        gc.collect()
 
 
 def e_op_num(t, state):

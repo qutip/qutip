@@ -1,0 +1,1 @@
+Fixed solver results being kept alive by reference cycles, so they were only freed by the garbage collector. Bound methods of the result used as state processors, and as the end condition of multi-trajectory results, are now stored as weak references.
