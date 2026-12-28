@@ -317,3 +317,25 @@ def test_clebsch_large_j_normalisation(j):
 ])
 def test_clebsch_invalid(j1, j2, j3, m1, m2, m3):
     assert clebsch(j1, j2, j3, m1, m2, m3) == 0
+
+
+def test_esprit_delayed_peak():
+    t = np.linspace(0, 30, 300)
+    y = np.exp(-0.6 * t) + 0.7 * np.exp(-(t - 12)**2)
+    _, params = utils.prony_methods("esprit", y, 40)
+    k = np.arange(len(t))
+    fit = sum(amp * phase**k for amp, phase in params)
+    np.testing.assert_allclose(fit, y, atol=1e-2)
+
+
+def test_esprit_complex_exponentials():
+    k = np.arange(100)
+    y = 2 * (0.95 * np.exp(0.3j))**k + 0.5 * (0.8 * np.exp(-1j))**k
+    rmse, _ = utils.prony_methods("esprit", y, 2)
+    assert rmse < 1e-10
+
+
+@pytest.mark.parametrize("n", [0, 50])
+def test_esprit_invalid_number_of_modes(n):
+    with pytest.raises(ValueError, match="n must be between"):
+        utils.prony_methods("esprit", np.exp(-np.arange(100)), n)
