@@ -1,0 +1,1 @@
+Raise ValueError in spin_state when m is not a valid eigenvalue for spin j.

@@ -338,3 +338,9 @@ def test_sumspace_basis(space_list):
                       for i in range(space.size)]
     identity = sum(psi @ psi.dag() for psi in complete_basis)
     assert identity == qutip.qeye(space_list)
+
+
+@pytest.mark.parametrize(["j", "m"], [(0.5, 0), (1, 0.5), (1, 2), (1, -2)])
+def test_spin_state_invalid_m(j, m):
+    with pytest.raises(ValueError, match="m must be one of"):
+        qutip.spin_state(j, m)
