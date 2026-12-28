@@ -1,7 +1,7 @@
 import numpy as np
 import scipy.linalg as la
 
-from qutip import spre, spost, qeye, sigmax, sigmay, sigmaz, qpt
+from qutip import spre, spost, qeye, sigmax, sigmay, sigmaz, qpt, Qobj
 from qutip.core.gates import snot, cnot
 
 
@@ -44,3 +44,22 @@ def test_qpt_cnot():
     chi2[13, 12] = chi2[12, 13] = -0.25
 
     assert (la.norm(chi2 - chi1) < 1e-8)
+
+
+def test_qpt_s_gate():
+    "quantum process tomography for s gate (non-symmetric chi matrix)"
+
+    paulis = [qeye(2), sigmax(), sigmay(), sigmaz()]
+    S = Qobj([[1, 0], [0, 1j]])
+    U_rho = spre(S) * spost(S.dag())
+    chi = qpt(U_rho, [paulis])
+
+    # S = a*I + b*Z with a = (1+1j)/2 and b = (1-1j)/2.
+    # chi[I, Z] = a * conj(b) = +0.5j, chi[Z, I] = b * conj(a) = -0.5j
+    expected = np.zeros((4, 4), dtype=complex)
+    expected[0, 0] = 0.5
+    expected[0, 3] = 0.5j
+    expected[3, 0] = -0.5j
+    expected[3, 3] = 0.5
+
+    assert np.allclose(chi, expected, atol=1e-8)
