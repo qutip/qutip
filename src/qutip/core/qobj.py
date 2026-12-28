@@ -575,10 +575,11 @@ class Qobj:
             or n < 0
         ):
             return NotImplemented
+        # A power can be Hermitian or unitary even when the operator is not.
         return Qobj(_data.pow(self._data, n),
                     dims=self._dims,
-                    isherm=self._isherm,
-                    isunitary=self._isunitary,
+                    isherm=self._isherm or None,
+                    isunitary=self._isunitary or None,
                     copy=False)
 
     def _str_header(self):
@@ -990,9 +991,10 @@ class Qobj:
             raise TypeError("expm is only valid for square operators")
         if dtype is None and isinstance(self.data, (_data.CSR, _data.Dia)):
             dtype = _data.Dense
+        # The exponential can be Hermitian even when the operator is not.
         return Qobj(_data.expm(self._data, dtype=dtype),
                     dims=self._dims,
-                    isherm=self._isherm,
+                    isherm=self._isherm or None,
                     copy=False,
                     dtype=dtype)
 
@@ -1013,9 +1015,10 @@ class Qobj:
         """
         if not self._dims.issquare:
             raise TypeError("logm is only valid for square operators")
+        # Do not pass ``isherm`` on: the logarithm of a Hermitian operator
+        # with negative eigenvalues is not Hermitian.
         return Qobj(_data.logm(self._data),
                     dims=self._dims,
-                    isherm=self._isherm,
                     copy=False)
 
     def check_herm(self) -> bool:

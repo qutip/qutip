@@ -1,0 +1,1 @@
+Fix wrong `isherm` flag of `Qobj.logm`, which gave wrong eigenvalues for Hermitian operators with negative eigenvalues, and stop `expm` and powers from keeping a wrong `isherm` or `isunitary` flag.

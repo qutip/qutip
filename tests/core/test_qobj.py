@@ -771,6 +771,26 @@ def test_QobjLogmZeroOper():
     assert B == qutip.qzero(5)
 
 
+@pytest.mark.parametrize("function, oper", [
+    pytest.param(lambda op: op.logm(), qutip.sigmaz(), id="logm"),
+    pytest.param(lambda op: op.logm(), qutip.sigmax(), id="logm-sigmax"),
+    pytest.param(lambda op: op.logm(), qutip.thermal_dm(5, 1), id="logm-dm"),
+    pytest.param(lambda op: op.expm(), 1j*np.pi*qutip.sigmax(), id="expm"),
+    pytest.param(lambda op: op**2, 1j*qutip.sigmax(), id="pow"),
+    pytest.param(lambda op: op**0, qutip.sigmam(), id="pow-0"),
+])
+def test_matrix_function_flags(function, oper):
+    """The flags of the operator do not always hold for the result."""
+    # Compute the flags, so they are cached.
+    oper.isherm, oper.isunitary
+    out = function(oper)
+    expected = qutip.Qobj(out.full())
+    assert out.isherm == expected.isherm
+    assert out.isunitary == expected.isunitary
+    np.testing.assert_allclose(out.dag().full(), out.full().conj().T,
+                               atol=1e-14)
+
+
 def test_QobjLogmNonSquareError():
     "qutip.Qobj logm raises with a logm-specific message on non-square input"
     A = qutip.Qobj(np.zeros((2, 3)), dims=[[2], [3]])
