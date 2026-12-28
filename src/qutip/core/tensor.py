@@ -87,11 +87,17 @@ shape = [4, 4], type = oper, isHerm = True
 
         left, right = args
         if isinstance(left, Qobj):
-            return right.linear_map(partial(tensor, left))
+            return right.linear_map(partial(tensor, left), _skip_check=True)
         if isinstance(right, Qobj):
-            return left.linear_map(_reverse_partial_tensor(right))
-        left_t = left.linear_map(_reverse_partial_tensor(qeye(right._dims[0])))
-        right_t = right.linear_map(partial(tensor, qeye(left._dims[1])))
+            return left.linear_map(
+                _reverse_partial_tensor(right), _skip_check=True
+            )
+        left_t = left.linear_map(
+            _reverse_partial_tensor(qeye(right._dims[0])), _skip_check=True
+        )
+        right_t = right.linear_map(
+            partial(tensor, qeye(left._dims[1])), _skip_check=True
+        )
         return left_t @ right_t
 
     if not all(q.superrep == args[0].superrep for q in args[1:]):

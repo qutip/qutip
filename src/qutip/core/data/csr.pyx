@@ -49,6 +49,11 @@ cdef extern from *:
     void *PyDataMem_NEW(size_t size)
     void PyDataMem_FREE(void *ptr)
 
+
+@cython.overflowcheck(True)
+cdef base.idxint _mul_checked(base.idxint a, base.idxint b):
+    return a * b
+
 # Very little should be exported on star-import, because most stuff will have
 # naming collisions with other type modules.
 __all__ = ['CSR']
@@ -679,8 +684,13 @@ cdef CSR from_coo_pointers(
     cdef base.idxint row
     cdef size_t ptr_in, ptr_out, ptr_prev
     data_tmp = <double complex *> mem.PyMem_Malloc(nnz * sizeof(double complex))
+    if data_tmp == NULL:
+        raise MemoryError(
+            f"Failed to allocate the memory needed for a ({n_rows}, {n_cols}) "
+            f"CSR array with {nnz} elements."
+        )
     cols_tmp = <base.idxint *> mem.PyMem_Malloc(nnz * sizeof(base.idxint))
-    if data_tmp == NULL or cols_tmp == NULL:
+    if cols_tmp == NULL:
         raise MemoryError(
             f"Failed to allocate the memory needed for a ({n_rows}, {n_cols}) "
             f"CSR array with {nnz} elements."
@@ -725,7 +735,9 @@ cdef CSR from_coo_pointers(
 cpdef CSR from_dia(Dia matrix):
     cdef base.idxint col, diag, i, ptr=0
     cdef base.idxint nrows=matrix.shape[0], ncols=matrix.shape[1]
-    cdef base.idxint nnz = matrix.num_diag * min(matrix.shape)
+    if matrix.num_diag == 0:
+        return zeros(nrows, ncols)
+    cdef base.idxint nnz = _mul_checked(matrix.num_diag, min(matrix.shape))
     cdef double complex[:] data = np.zeros(nnz, dtype=complex)
     cdef base.idxint[:] cols = np.zeros(nnz, dtype=idxint_dtype)
     cdef base.idxint[:] rows = np.zeros(nnz, dtype=idxint_dtype)
@@ -742,7 +754,7 @@ cpdef CSR from_dia(Dia matrix):
             ptr += 1
 
     return from_coo_pointers(&rows[0], &cols[0], &data[0], matrix.shape[0],
-                             matrix.shape[1], nnz)
+                             matrix.shape[1], ptr)
 
 
 cdef inline base.idxint _diagonal_length(

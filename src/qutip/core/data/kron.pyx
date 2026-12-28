@@ -162,7 +162,7 @@ cpdef Dia kron_dia(Dia left, Dia right):
             out.num_diag = num_diag
 
         else:
-            # The output is not sparse enough ant the empty data array would be
+            # The output is not sparse enough and the empty data array would be
             # larger than the dense array.
             # Fallback on dense operation
             left_dense = _to(Dense, left)

@@ -4,7 +4,9 @@ import pytest
 import qutip
 import warnings
 import unittest.mock
-from qutip.solver.steadystate import _permute_rcm, _permute_wbm, choose_dense_or_sparse
+from qutip.solver.steadystate import (
+    _permute_rcm, _permute_wbm, choose_dense_or_sparse
+)
 import qutip.core.data as _data
 
 
@@ -39,7 +41,7 @@ def test_power_complex_phase(monkeypatch, phase, dtype):
     pytest.param('eigen', {}, id="eigen"),
     pytest.param('eigen', {'use_rcm':True},  id="eigen_rcm"),
     pytest.param('svd', {}, id="svd"),
-    pytest.param('propagator', {}, id="propagator"),
+    pytest.param('propagator', {"propagator_tol": 1e-6}, id="propagator"),
     pytest.param('power', {'power_tol':1e-5}, id="power"),
     pytest.param('power', {'power_tol':1e-5, 'solver':'mkl'}, id="power_mkl",
                  marks=pytest.mark.skipif(not qutip.settings.has_mkl,
@@ -269,7 +271,7 @@ def test_choose_dense_or_sparse():
 
     dense_L = small.to("dense")
     assert choose_dense_or_sparse(dense_L) == False
-    
+
     small = small.to("csr")
     target = f"{choose_dense_or_sparse.__module__}._EIGEN_DENSE_MEMORY_LIMIT"
 

@@ -367,7 +367,7 @@ cdef class QobjEvo:
         obj = part.qobj(t_obj)
         cdef Data out = _data.mul(obj.data, coeff)
         cdef bint isherm = <bint> obj._isherm and coeff.imag == 0
-        
+
         for element in self.elements[1:]:
             part = <_BaseElement> element
             coeff = part._coeff_c(t_obj)
@@ -763,7 +763,11 @@ cdef class QobjEvo:
 
         if not _skip_check:
             if res(0) != out:
-                raise ValueError("The mapping is not linear")
+                raise ValueError(
+                    f"The mapping is not linear.\n"
+                    f"Expected: {out}\n"
+                    f"Obtained: {res(0)}."
+                )
 
         return res
 
@@ -1070,7 +1074,7 @@ cdef class QobjEvo:
         superoperator.  If ``state`` is an operator and ``self`` is an
         operator, then expectation is ``trace(self @ matrix)``.
         """
-        
+
         if type(state) is Dense:
             return self._expect_dense(t, state)
         cdef _BaseElement part

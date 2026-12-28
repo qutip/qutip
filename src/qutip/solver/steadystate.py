@@ -8,7 +8,12 @@ import scipy.sparse.linalg
 from warnings import warn
 
 
-__all__ = ["steadystate", "steadystate_fourier", "steadystate_floquet", "pseudo_inverse"]
+__all__ = [
+    "steadystate",
+    "steadystate_fourier",
+    "steadystate_floquet",
+    "pseudo_inverse"
+]
 
 
 # Estimated memory for a dense N×N complex128 matrix.
