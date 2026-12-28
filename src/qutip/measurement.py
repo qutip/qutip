@@ -190,7 +190,7 @@ def measurement_statistics_povm(state, ops, tol=None):
 
 def measurement_statistics_observable(state, op, tol=None):
     """
-    Return the measurement eigenvalues, eigenstates (or projectors) and
+    Return the measurement eigenvalues, projectors onto the eigenstates and
     measurement probabilities for the given state and measurement operator.
 
     Parameters
@@ -202,7 +202,8 @@ def measurement_statistics_observable(state, op, tol=None):
         The measurement operator.
 
     tol : float, optional
-        Smallest value for the probabilities.
+        Smallest value for the probabilities. Results with a smaller
+        probability are left out of the returned lists.
         Default is qutip's core settings' ``atol``.
 
     Returns

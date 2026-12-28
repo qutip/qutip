@@ -249,34 +249,34 @@ distribution of the outcomes exactly in a single line:
 
 .. doctest::
 
-   >>> eigenvalues, eigenstates, probabilities = measurement_statistics(up, spin_x)
+   >>> eigenvalues, projectors, probabilities = measurement_statistics(up, spin_x)
 
-   >>> eigenvalues # doctest: +NORMALIZE_WHITESPACE
-   array([-1., 1.])
+   >>> [float(value) for value in eigenvalues]
+   [-1.0, 1.0]
 
-   >>> eigenstates # doctest: +NORMALIZE_WHITESPACE
-   array([Quantum object: dims = [[2], [1]], shape = (2, 1), type = ket
+   >>> projectors # doctest: +NORMALIZE_WHITESPACE
+   [Quantum object: dims=[[2], [2]], shape=(2, 2), type='oper', dtype=Dense, isherm=True
    Qobj data =
-   [[ 0.70710678]
-    [-0.70710678]],
-          Quantum object: dims = [[2], [1]], shape = (2, 1), type = ket
+   [[ 0.5 -0.5]
+    [-0.5  0.5]],
+    Quantum object: dims=[[2], [2]], shape=(2, 2), type='oper', dtype=Dense, isherm=True
    Qobj data =
-   [[0.70710678]
-    [0.70710678]]], dtype=object)
+   [[0.5 0.5]
+    [0.5 0.5]]]
 
-   >>> probabilities  # doctest: +NORMALIZE_WHITESPACE
-   [0.5000000000000001, 0.4999999999999999]
+   >>> [round(probability, 3) for probability in probabilities]
+   [0.5, 0.5]
 
 The :func:`~qutip.measurement.measurement_statistics` function then returns three values
 when called with a single observable:
 
-- `eigenvalues` is an array of eigenvalues of the measurement operator, i.e.
-  a list of the possible measurement results. In our example
-  the value is `array([-1., -1.])`.
+- `eigenvalues` is a list of the possible measurement results, which are
+  eigenvalues of the measurement operator. In our example the values are
+  `-1.0` and `1.0`.
 
-- `eigenstates` is an array of the eigenstates of the measurement operator, i.e.
-  a list of the possible final states after the measurement is complete.
-  Each element of the array is a :obj:`.Qobj`.
+- `projectors` is a list of the projectors onto the eigenstates of the
+  measurement operator, one for each measurement result. Each element of the
+  list is a :obj:`.Qobj` of type `oper`.
 
 - `probabilities` is a list of the probabilities of each measurement result.
   In our example the value is `[0.5, 0.5]` since the `up` state has equal
@@ -284,8 +284,21 @@ when called with a single observable:
   right (`1.0`) eigenstates.
 
 All three lists are in the same order -- i.e. the first eigenvalue is
-`eigenvalues[0]`, its corresponding eigenstate is `eigenstates[0]`, and
+`eigenvalues[0]`, its corresponding projector is `projectors[0]`, and
 its probability is `probabilities[0]`, and so on.
+
+Results with zero probability are left out of all three lists. For example,
+the `up` state is an eigenstate of `spin_z`, so only one result is possible:
+
+.. doctest::
+
+   >>> eigenvalues, projectors, probabilities = measurement_statistics(up, spin_z)
+
+   >>> [float(value) for value in eigenvalues]
+   [1.0]
+
+   >>> [float(probability) for probability in probabilities]
+   [1.0]
 
 .. note::
 
