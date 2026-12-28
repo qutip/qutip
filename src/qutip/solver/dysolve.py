@@ -210,8 +210,6 @@ class Dysolve:
         else:
             return oper
 
-    # A state (ket or operator) only changes basis on the left. Its right side
-    # can have any size, so ``_transform`` would not work for all of them.
     def _state_to_eigenbasis(self, state0):
         if self.options["eigen"]:
             return self._basis.dag().data @ state0.data
