@@ -1528,6 +1528,53 @@ class TestExpFermionicEnv:
 
 
 class TestJumpCorrelator:
+    @pytest.mark.parametrize("alpha", [0, 1e-10])
+    def test_no_samples_above_cutoff(self, alpha):
+        """A zero or sub-threshold signal cannot determine a time window."""
+        env = OhmicEnvironment(T=0.5, alpha=alpha, wc=5, s=1)
+        with pytest.raises(RuntimeError, match="tMax"):
+            env.jump_correlator_function(wMax=10)
+
+    def test_zero_tolerances(self):
+        """No automatic cutoff is possible without a positive tolerance."""
+        env = OhmicEnvironment(T=0.5, alpha=0, wc=5, s=1)
+        with pytest.raises(ValueError, match="tMax"):
+            env.jump_correlator_function(atol=0, rtol=0, wMax=10)
+
+    def test_drude_no_samples_above_cutoff(self):
+        env = DrudeLorentzEnvironment(T=0.5, lam=1e-12, gamma=1)
+        with pytest.warns(UserWarning, match="DrudeLorentzEnvironment"):
+            with pytest.raises(RuntimeError, match="tMax"):
+                env.jump_correlator_function(wMax=10)
+
+    @pytest.mark.parametrize("env, width, rtol, offset", [
+        (OhmicEnvironment(0.005, 1, 0.005, 1), 0.1, 0.01, 0),
+        pytest.param(
+            DrudeLorentzEnvironment(0.001, 1, 0.001), 0.02, 0.1, 1,
+            marks=pytest.mark.filterwarnings("ignore:DrudeLorentzEnvironment"),
+        ),
+        pytest.param(
+            DrudeLorentzEnvironment(0.001, 1, 0.001), 0.04, 0.0703, 1,
+            marks=pytest.mark.filterwarnings("ignore:DrudeLorentzEnvironment"),
+            id="last-sample-at-boundary",
+        ),
+    ])
+    def test_empty_cutoff_extension(self, env, width, rtol, offset):
+        """A below-threshold extension must preserve the previous crossing."""
+        options = dict(wMin=-width, wMax=width, atol=0, rtol=rtol)
+        times = np.logspace(-8, 3, 501)
+        pilot = env.jump_correlator_function(tMax=times[-1], **options)
+        amplitude = np.abs(pilot(times))
+        limit = rtol * amplitude.max()
+        last = np.flatnonzero(amplitude > limit)[-1]
+        assert last >= len(times) - 3
+        later = np.logspace(3, 4, 101)
+        extension = env.jump_correlator_function(tMax=later[-1], **options)
+        assert np.all(np.abs(extension(later)) <= limit)
+
+        jc = env.jump_correlator_function(**options)
+        assert jc.tMax == np.concatenate((times, later[1:]))[last + offset]
+
     def test_pw_round_trip(self):
         env = OhmicEnvironment(1, 1, 1, 1)
         jc = env.jump_correlator_function(wMin=-10, wMax=20)

@@ -337,6 +337,26 @@ falls below a tolerance set by ``atol`` and ``rtol`` (see
 :meth:`.BosonicEnvironment.jump_correlator_function`). The result is only a
 rough estimate, so it is worth checking it as described in :ref:`ulme_jc_range`.
 
+For a finite spectrum, the default convolution method uses a cutoff of
+``rtol=1e-3`` times the peak magnitude of the jump correlator. Multiplying the
+bath spectrum by a positive constant then leaves the integration window unchanged.
+To check convergence, try a smaller relative tolerance, for example
+``options={"JC_options": {"rtol": 1e-5}}``. At weak coupling you may also
+need to reduce ``atol`` in ``convolution_ODE_options``, which controls the
+accuracy of the integration itself.
+
+The solver default ``atol=None`` selects this relative cutoff automatically.
+If the FFT interval includes a singularity at zero frequency, as for a
+sub-Ohmic bath at positive temperature, the solver warns and retains the
+environment's absolute tolerance. In this case the integration window can
+depend on the coupling strength. Check convergence carefully, since an
+FFT grid containing the singularity can still fail.
+
+An explicit numeric ``atol`` in ``JC_options`` adds an absolute threshold. Setting
+``rtol=0`` alone uses the environment's default absolute tolerance.
+If both tolerances are zero or the whole signal falls below the threshold,
+specify ``tMax`` explicitly.
+
 ``tMax`` is used as the integration limit in Eq. :eq:`ulme-jump`: the integral
 is computed over :math:`s \in [-t_{\max}, t_{\max}]`. A value that is too large
 slows down the integration significantly, while a value that is too small
@@ -398,14 +418,13 @@ fast, spline-interpolated callable, independently of :func:`.ulmesolve`:
 .. code-block:: python
 
     g = env.jump_correlator_function(
-        atol=1e-4, rtol=1e-3, wMax=None, wMin=None, tMax=None
+        atol=None, rtol=1e-3, wMax=None, wMin=None, tMax=None
     )
 
-Internally, :func:`.ulmesolve` uses ``env.jump_correlator_function(options["JC_options"])``
-to obtain it's jump correlator when using the convolution method.
-So inspecting it this way, in particular checking that it has
-decayed to a negligible value by ``g.tMax``, is a good sanity check on those
-options before calling :func:`.ulmesolve`.
+This example uses the solver defaults. Calling
+``env.jump_correlator_function()`` directly uses ``atol=1e-4`` by default.
+Before calling :func:`.ulmesolve`, check that the correlator has decayed
+to a negligible value by ``g.tMax`` with your chosen options.
 
 .. plot::
     :context: close-figs

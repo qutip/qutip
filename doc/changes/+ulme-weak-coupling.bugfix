@@ -1,0 +1,4 @@
+Use a relative cutoff by default for ULME jump correlators with finite
+spectra so that rescaling a bath preserves the integration window.
+Keep the last detected cutoff when extending the search and report
+when no cutoff can be determined.
