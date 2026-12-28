@@ -153,3 +153,17 @@ def test_ptrace_ket_specialization_matches_old_implementation(
     """
     A = qutip.rand_ket(dims, seed=random_generator)
     assert A.ptrace(sel) == A.proj().ptrace(sel)
+
+
+@pytest.mark.parametrize('dims', [[2, 1, 3], [1, 3], [3, 1], [1, 2, 1]])
+def test_ptrace_ket_with_scalar_subsystem(dims):
+    """Subsystems of size 1 are kept or traced out like any other."""
+    ket = qutip.rand_ket(dims)
+    for size in range(len(dims) + 1):
+        for sel in itertools.combinations(range(len(dims)), size):
+            sel = list(sel)
+            reduced = ket.ptrace(sel)
+            expected = ket.proj().ptrace(sel)
+            assert reduced.dims == expected.dims
+            np.testing.assert_allclose(reduced.full(), expected.full(),
+                                       atol=1e-14)

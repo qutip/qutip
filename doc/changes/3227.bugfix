@@ -1,0 +1,1 @@
+Fix `ptrace` of kets raising an `IndexError` when a subsystem has size 1.

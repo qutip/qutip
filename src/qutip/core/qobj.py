@@ -2105,7 +2105,8 @@ def _ptrace_specialization_kets(state: Qobj, keep_dims: list[int]) -> Qobj:
         bra_indices[keep_index] = new_index
     # Now bra_indices = [3, 1, 4]
 
-    state_np = to_tensor_rep(state).squeeze()
+    # Do not squeeze: subsystems of size 1 are part of ``dims``.
+    state_np = to_tensor_rep(state).reshape(dims)
 
     try:
         res = np.einsum(state_np, ket_indices,           # [0, 1, 2]
