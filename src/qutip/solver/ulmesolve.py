@@ -26,7 +26,7 @@ _ULME_DEFAULT_OPTIONS = {
     "eigen_pv_integral_limits": 50,
     "convolution_ODE_method": "tsit5",
     "convolution_ODE_options": {},
-    "JC_options": {"atol": 1e-4, "rtol":1e-3},
+    "JC_options": {"atol": None, "rtol": 1e-3},
     "conv_tol": 0,
 }
 
@@ -97,7 +97,7 @@ def ulmesolve(
           | ODE method used for the convolution ULME_creation method.
         - | convolution_ODE_options: dict, default: {},
           | Options for the ODE integrator used for the convolution method.
-        - | JC_options: dict, default: {"atol": 1e-4, "rtol":1e-3},
+        - | JC_options: dict, default: {"atol": None, "rtol": 1e-3},
           | Options used to build the jump correlator for the convolution
             method.
         - | conv_tol: float, default: 0
@@ -278,7 +278,7 @@ class ULMESolver(MESolver):
         convolution_ODE_options: dict, default: {}
             Options for the ODE integrator used for the convolution ODE.
 
-        JC_options: dict, default: {"atol": 1e-4, "rtol":1e-3}
+        JC_options: dict, default: {"atol": None, "rtol": 1e-3}
             Options used to build the jump correlator used in the convolution
             ODE.
 
@@ -351,7 +351,7 @@ def UL_transform(
           | ODE method used for the convolution ULME_creation method.
         - | convolution_ODE_options: dict, default: {},
           | Options for the ODE integrator used for the convolution method.
-        - | JC_options: dict, default: {"atol": 1e-4, "rtol":1e-3},
+        - | JC_options: dict, default: {"atol": None, "rtol": 1e-3},
           | Options used to build the jump correlator for the convolution
             method.
         - | conv_tol: float, default: 0
@@ -592,7 +592,7 @@ class ULOP():
     env : BosonicEnvironment
         Bath defining the jump_correlator
     options : dict, optional
-        ``tol`` is used to find the time window over which ``g`` is not zero.
+        ``JC_options`` controls the integration window for ``g``.
     """
     # TODO
     # Add interpolation step and periodic support:
@@ -618,7 +618,11 @@ class ULOP():
         integrator_options = options.get("convolution_ODE_options", {})
         self._integrator = integrator(self._rhs, integrator_options)
 
-        self.g = env.jump_correlator_function(**options.get("JC_options", {}))
+        jc_options = {
+            **_ULME_DEFAULT_OPTIONS["JC_options"],
+            **options.get("JC_options", {}),
+        }
+        self.g = env.jump_correlator_function(**jc_options)
         self._t_max = getattr(self.g, "tMax", None)
         if self._t_max is None:
             warnings.warn(

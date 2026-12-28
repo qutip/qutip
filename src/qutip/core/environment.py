@@ -41,6 +41,9 @@ from .superoperator import spre, spost
 from .qobj import Qobj
 
 
+_DEFAULT_JC_ATOL = 1e-4
+
+
 class BosonicEnvironment(abc.ABC):
     """
     The bosonic environment of an open quantum system. It is characterized by
@@ -162,7 +165,7 @@ class BosonicEnvironment(abc.ABC):
 
     def jump_correlator_function(
         self, *,
-        atol: float = 1e-4,
+        atol: float | None = _DEFAULT_JC_ATOL,
         rtol: float = 1e-3,
         wMax: float = None,
         wMin: float = None,
@@ -172,21 +175,26 @@ class BosonicEnvironment(abc.ABC):
         Create a function that represent the jump correlator.
         It is based on a spline approximation for this environment's
         jump_correlator method. It is the version of jump_correlator used in
-        :func:`ulmesolve` with the ``propagator`` ULME_creation option.
+        :func:`.ulmesolve` with the ``"convolution"`` construction method.
 
-        This function is always Hermitian symmetric and has an hard cutoff
-        stored in the `tmax` attribute.
+        This function is Hermitian symmetric and has a hard cutoff
+        stored in the ``tMax`` attribute.
 
         Parameters
         ----------
-        atol, rtol: float, default: 1e-4, 1e-3
-            Absolute and Relative tolerance to locate the cutoff.
-            The cutoff will be placed when all further values would be smaller
-            than ``atol + rtol * abs(max(jump_correlator))``.
+        atol: float or None, default: 1e-4
+            Absolute cutoff tolerance. The ULME solver passes ``None`` to
+            use zero unless ``rtol=0`` or the FFT interval includes a
+            nonfinite spectrum at zero frequency. In those cases the
+            absolute tolerance defaults to ``1e-4``.
+        rtol: float, default: 1e-3
+            Relative cutoff tolerance. The threshold is
+            ``atol + rtol * max(abs(jump_correlator))``.
         wMin, wMax: float, optional
             Limits of the FFT, if only wMax is provided, ``wMin = -wMax``.
         tMax: float, optional
-            Cutoff location, if not provided, it is chosen from the tolerances.
+            Cutoff time. Required if both tolerances are zero or no samples
+            exceed the threshold.
         """
         if wMax is None:
             ps_max = np.max( self.power_spectrum(np.linspace(0, 1, 11) ))
@@ -204,42 +212,67 @@ class BosonicEnvironment(abc.ABC):
                 wMin = - min(20 * self.T, wMax)
 
         if tMax is None:
-            ts = np.logspace(-8, 3, 501)
-            correlator_f = _fft(
-                lambda w: self.power_spectrum(w)**0.5,
-                1000, tMax=wMax, tMin=wMin, scale=1/(2 * np.pi)
-            )
-            correlator = correlator_f(ts)
-            jcmax = np.abs(correlator).max()
-            limit = jcmax * rtol + atol
-            above = np.where(np.abs(correlator) > limit)[0]
-            tm = 3
-            while above[-1] >= ts.size - 3 and tm < 6:
-                # We increase the range if the last 2 elements are not within
-                # limit
-                # Too large, and FFT can't allocate arrays...
-                ts = np.logspace(tm, tm+1, 101)
-                correlator_f = _fft(
-                    lambda w: self.power_spectrum(w)**0.5,
-                    ts[-1], tMax=wMax, tMin=wMin, scale=1/(2 * np.pi)
-                )
-                correlator = correlator_f(ts)
-                tm += 1
-                jump_correlator = self.jump_correlator(ts)
-                above = np.where(np.abs(correlator) > limit)[0]
-            if above.size:
-                tMax = ts[above[-1]]
-            else:
-                raise RuntimeError(
-                    "jump_correlator's tMax too large for detection."
-                    "Please set manually."
-                )
+            tMax = self._jc_cutoff(wMin, wMax, atol, rtol)
 
         jcs, ts = _fft(
             lambda w: self.power_spectrum(w)**0.5,
             tMax, tMax=wMax, tMin=wMin, scale=1/(2 * np.pi), _raw=True
         )
         return _SymmetricSpline(jcs, ts, tMax, "FFT")
+
+    def _jc_cutoff(self, wMin, wMax, atol, rtol, *, after=False):
+        """Find the last sample above threshold or the sample just after it."""
+        if atol is None:
+            if rtol == 0:
+                atol = _DEFAULT_JC_ATOL
+            elif wMin <= 0 <= wMax and not np.isfinite(self.power_spectrum(0)):
+                warnings.warn(
+                    "Nonfinite spectrum at zero frequency. Retaining the "
+                    "absolute cutoff tolerance. Check the FFT bounds "
+                    "and convergence of the jump correlator.",
+                    RuntimeWarning,
+                )
+                atol = _DEFAULT_JC_ATOL
+            else:
+                atol = 0
+        if atol == rtol == 0:
+            raise ValueError("Set tMax when both tolerances are zero.")
+
+        def amplitude(times):
+            correlator = _fft(
+                lambda w: self.power_spectrum(w)**0.5,
+                times[-1], tMax=wMax, tMin=wMin, scale=1/(2 * np.pi)
+            )
+            return np.abs(correlator(times))
+
+        ts = np.logspace(-8, 3, 501)
+        values = amplitude(ts)
+        limit = values.max() * rtol + atol
+        above = np.flatnonzero(values > limit)
+        if not above.size:
+            raise RuntimeError(
+                "No jump correlator samples exceed the cutoff. "
+                "Reduce the tolerances or set tMax manually."
+            )
+
+        # Extend by a decade if the last crossing is near the boundary.
+        # Keep the previous crossing if the extension is below threshold.
+        last = above[-1]
+        for tm in range(3, 6):
+            if last < ts.size - 3:
+                break
+            extension = np.logspace(tm, tm + 1, 101)
+            above = np.flatnonzero(amplitude(extension) > limit)
+            if not above.size:
+                # The grids share an endpoint. Drude-Lorentz may need the
+                # first distinct sample after it.
+                ts = np.concatenate((ts, extension[1:]))
+                break
+            ts, last = extension, above[-1]
+
+        if last == ts.size - 1:
+            raise RuntimeError("No cutoff found. Set tMax manually.")
+        return ts[last + int(after)]
 
     def jump_correlator(self, t: float | ArrayLike) -> (complex | ArrayLike):
         r"""
@@ -1276,7 +1309,7 @@ class DrudeLorentzEnvironment(BosonicEnvironment):
 
     def jump_correlator_function(
         self, *,
-        atol: float = 1e-4,
+        atol: float | None = _DEFAULT_JC_ATOL,
         rtol: float = 1e-3,
         wMax: float = None,
         wMin: float = None,
@@ -1296,36 +1329,7 @@ class DrudeLorentzEnvironment(BosonicEnvironment):
             wMin = -12 * self.T
 
         if tMax is None:
-            ts = np.logspace(-8, 3, 501)
-            correlator_f = _fft(
-                lambda w: self.power_spectrum(w)**0.5,
-                1000, tMax=wMax, tMin=wMin, scale=1/(2 * np.pi)
-            )
-            correlator = correlator_f(ts)
-            jcmax = np.abs(correlator).max()
-            limit = jcmax * rtol + atol
-            above = np.where(np.abs(correlator) > limit)[0]
-            tm = 3
-            while above[-1] >= ts.size - 3 and tm < 6:
-                # We increase the range if the last 2 elements are not within
-                # limit
-                # Too large, and FFT can't allocate arrays...
-                ts = np.logspace(tm, tm+1, 101)
-                correlator_f = _fft(
-                    lambda w: self.power_spectrum(w)**0.5,
-                    ts[-1], tMax=wMax, tMin=wMin, scale=1/(2 * np.pi)
-                )
-                correlator = correlator_f(ts)
-                tm += 1
-                jump_correlator = self.jump_correlator(ts)
-                above = np.where(np.abs(correlator) > limit)[0]
-            try:
-                tMax = ts[above[-1] + 1]
-            except IndexError:
-                raise RuntimeError(
-                    "jump_correlator's tMax too large for detection."
-                    "Please set manually."
-                )
+            tMax = self._jc_cutoff(wMin, wMax, atol, rtol, after=True)
 
         jcs, ts = _fft(
             lambda w: self.power_spectrum(w)**0.5,

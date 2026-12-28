@@ -238,6 +238,66 @@ class TestMethodsAgree:
                 assert lamb_eigen[0](0.6).isherm
 
 
+@pytest.mark.parametrize("alpha", [1e-7, 1e-10])
+def test_weak_coupling_scaling(alpha):
+    """Scaling the spectrum or the coupling must give the same generator."""
+    H, X = 0.5 * sigmaz(), sigmax()
+    bath = OhmicEnvironment(T=0.5, alpha=alpha, wc=5, s=1)
+    unit = OhmicEnvironment(T=0.5, alpha=1, wc=5, s=1)
+    H_eff, [jump] = UL_transform(H, (X, bath))
+    H_ref, [ref] = UL_transform(H, (np.sqrt(alpha) * X, unit))
+
+    np.testing.assert_allclose(jump(0).full(), ref(0).full(), rtol=1e-6)
+    # Subtracting H to isolate the Lamb shift costs absolute precision.
+    np.testing.assert_allclose(
+        H_eff(0).full() - H.full(), H_ref(0).full() - H.full(),
+        rtol=1e-6, atol=np.finfo(float).eps,
+    )
+    rho = qutip.steadystate(H_eff(0), [jump(0)])
+    rho_ref = qutip.steadystate(H_ref(0), [ref(0)])
+    assert rho[0, 0] == pytest.approx(rho_ref[0, 0], rel=1e-6)
+
+
+def test_sub_ohmic_cutoff():
+    """Keep the environment cutoff when the spectrum diverges at zero."""
+    H, X = 0.5 * sigmaz(), sigmax()
+    env = OhmicEnvironment(T=0.5, alpha=1e-7, wc=5, s=0.5)
+    jc = env.jump_correlator_function()
+    supplied = BosonicEnvironment.from_jump_correlator(jc)
+    _, [ref] = UL_transform(H, (X, supplied))
+    with pytest.warns(RuntimeWarning, match="zero frequency"):
+        _, [jump] = UL_transform(H, (X, env))
+    np.testing.assert_allclose(jump(0).full(), ref(0).full())
+
+
+def test_weak_coupling_thermal_population():
+    """An rtol override alone should resolve the thermal transition rates."""
+    T, alpha = 0.5, 1e-7
+    env = OhmicEnvironment(T=T, alpha=alpha, wc=5, s=1)
+    # The relaxation rate S(1) + S(-1) exceeds alpha for this bath.
+    result = ulmesolve(
+        0.5 * sigmaz(), basis(2, 0), [0, 20 / alpha], (sigmax(), env),
+        e_ops=[qutip.fock_dm(2, 0)],
+        options={"method": "diag", "JC_options": {"rtol": 1e-5}},
+    )
+    thermal = 1 / (1 + np.exp(1 / T))
+    assert result.expect[0][-1] == pytest.approx(thermal, abs=1e-4)
+
+
+@pytest.mark.parametrize("options", [
+    {"atol": 1e-4}, {"rtol": 0}, {"atol": 0, "rtol": 0, "tMax": 3},
+])
+def test_jump_correlator_overrides(options):
+    """Explicit cutoffs should match a correlator built with those options."""
+    H, X = 0.5 * sigmaz(), sigmax()
+    env = OhmicEnvironment(T=0.5, alpha=1e-4, wc=5, s=1)
+    jc = env.jump_correlator_function(**options)
+    supplied = BosonicEnvironment.from_jump_correlator(jc)
+    _, [ref] = UL_transform(H, (X, supplied))
+    _, [jump] = UL_transform(H, (X, env), options={"JC_options": options})
+    np.testing.assert_allclose(jump(0).full(), ref(0).full())
+
+
 class TestEvolution:
     def make_H(self, td, random_generator):
         H = [qutip.rand_herm(4, density=0.6, seed=random_generator)]
