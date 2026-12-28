@@ -9,7 +9,7 @@ import itertools
 
 import numpy as np
 
-from . import Qobj, qeye, to_kraus, tensor
+from . import Qobj, qeye, to_kraus, to_super, tensor
 from . import data as _data
 
 
@@ -76,6 +76,8 @@ def subsystem_apply(
     mask = np.asarray(mask)
     if reference:
         return _subsystem_apply_reference(state, channel, mask)
+    if channel.issuper:
+        channel = to_super(channel)
     if state.isoper:
         return _subsystem_apply_dm(state, channel, mask)
     return _subsystem_apply_ket(state, channel, mask)
