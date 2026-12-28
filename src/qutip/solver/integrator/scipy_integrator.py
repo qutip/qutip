@@ -111,6 +111,10 @@ class IntegratorScipyAdams(Integrator):
         self._check_handle()
         if t != self._ode_solver.t:
             self._ode_solver.integrate(t)
+            # The solver can be past `t` already. `mcstep` needs the range of
+            # the last step that the solver took.
+            self._front = self._ode_solver._integrator.rwork[12]
+            self._back = self._front - self._ode_solver._integrator.rwork[10]
         return self.get_state(copy)
 
     def mcstep(self, t: float, copy: bool = True) -> tuple[float, _data.Data]:

@@ -221,6 +221,25 @@ class TestIntegratorMCstep():
             == pytest.approx(np.exp(t - start), abs=1e-5)
         )
 
+    @pytest.mark.parametrize('fraction', [0.5, 0.25, 0.05])
+    def test_mcstep_after_integrate(self, fraction, mc_method):
+        # `integrate` can leave the solver at a time after the one returned.
+        # `mcstep` must reach every time between the two.
+        integrator = MCSolver.avail_integrators()[mc_method]
+        if integrator.rhs_format == "callable":
+            evol = integrator(self.system.matmul_data, {})
+        elif integrator.rhs_format == "matrix":
+            evol = integrator(self.system(0).data, {})
+        else:
+            pytest.skip()
+        evol.set_state(0, qutip.basis(2, 0).data)
+        evol.integrate(1.)
+        t_front, _ = evol.mcstep(2.)
+        t_target = 1. + fraction * (t_front - 1.)
+        t, state = evol.mcstep(t_target)
+        assert t == t_target
+        assert_allclose(self.analytical(t), state.to_array()[0, 0], atol=2e-5)
+
 
 @pytest.mark.parametrize('sizes', [(1, 100), (10, 10), (100, 0)],
                      ids=["large", "multiple subspaces", "diagonal"])
