@@ -1,0 +1,1 @@
+Correct the observable measurement statistics section of the measurement guide: ``measurement_statistics`` returns projectors, and leaves out results with zero probability.
