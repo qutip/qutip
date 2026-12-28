@@ -3,7 +3,8 @@ from qutip import (
     sigmax, sigmay, sigmaz,  sigmap, sigmam,
     rand_ket, num, destroy, qeye, tensor,
     mesolve, expect, sesolve,
-    Qobj, QobjEvo, coefficient
+    Qobj, QobjEvo, coefficient, fock_dm,
+    operator_to_vector, vector_to_operator,
  )
 
 from qutip.solver.floquet import (
@@ -348,6 +349,27 @@ class TestFloquet:
                       * (array_ana_E1[idx] - delta / 2))
             assert (min(abs(Xs - Xpm_m1)) < 1e-4)
             idx += 1
+
+
+@pytest.mark.parametrize("N", [7, 8, 9, 10, 20])
+def test_floquet_tensor_preserves_trace(N):
+    """
+    The Floquet-Markov tensor must conserve probability: applied to any
+    density matrix, the result has zero trace. Sizes 8, 9 and 20 used to
+    break this because of a rounding error when building the tensor.
+    """
+    a = destroy(N)
+    H = a.dag() * a
+    T = 2 * np.pi / (N + 1)
+
+    def noise_spectrum(omega):
+        return (omega > 0) * 1.
+
+    R = floquet_tensor(H, [a + a.dag()], [noise_spectrum], T=T)
+    for k in range(N):
+        drho = vector_to_operator(R @ operator_to_vector(fock_dm(N, k)))
+        assert abs(drho.tr()) < 1e-10
+
 
 def test_fsesolve_fallback(random_generator):
     H = [sigmaz(), lambda t: np.sin(t * 2 * np.pi)]
