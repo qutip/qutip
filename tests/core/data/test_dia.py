@@ -294,6 +294,17 @@ class TestFactoryMethods:
         np.testing.assert_allclose(base.to_array(), test, rtol=1e-10)
 
 
+    @pytest.mark.parametrize('diagonal', [[], np.array([])],
+                             ids=['list', 'array'])
+    @pytest.mark.parametrize('offset', [1, -1])
+    def test_diags_single_empty_diagonal(self, diagonal, offset):
+        # One empty diagonal with a single offset, like the superdiagonal of
+        # a 1x1 matrix.
+        base = dia.diags(diagonal, offset, (1, 1))
+        assert isinstance(base, data.Dia)
+        assert base.shape == (1, 1)
+        np.testing.assert_allclose(base.to_array(), np.zeros((1, 1)))
+
     @pytest.mark.parametrize(['shape', 'position', 'value'], [
         pytest.param((1, 1), (0, 0), None, id='minimal'),
         pytest.param((10, 10), (5, 5), 1.j, id='on diagonal'),
