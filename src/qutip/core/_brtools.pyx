@@ -8,7 +8,9 @@ import warnings
 cimport cython
 
 from qutip.core.cy.qobjevo cimport QobjEvo
-from qutip.core.cy._element cimport _BaseElement, _MapElement, _ProdElement
+from qutip.core.cy._element cimport (
+    _BaseElement, _ConstantElement, _ProdElement,
+)
 from qutip.core.cy.coefficient cimport Coefficient
 from qutip.core.data cimport Data, Dense, idxint
 import qutip.core.data as _data
@@ -192,9 +194,9 @@ cdef Data _transform_super_basis(Data U_data, Data R_data):
     O(N^4) memory via 4 mode-by-mode BLAS contractions instead of forming
     the N^2 x N^2 Kronecker product and doing O(N^6) dense matmuls.
     """
-    cdef int N = U_data.shape[0]
-    cdef int N2 = N * N
-    cdef int N3 = N2 * N
+    cdef Py_ssize_t N = U_data.shape[0]
+    cdef Py_ssize_t N2 = N * N
+    cdef Py_ssize_t N3 = N2 * N
     U = np.ascontiguousarray(U_data.to_array())
     U_c = np.ascontiguousarray(U.conj())
     U_ct = np.ascontiguousarray(U_c.T)
@@ -399,6 +401,9 @@ cdef class _EigenBasisSuperElement(_BaseElement):
     cpdef object coeff(self, t):
         return 1.
 
+    cdef double complex _coeff_c(self, t) except *:
+        return 1.
+
     cpdef Data data(self, t):
         if self._fock_cache is None:
             self._fock_cache = self.H.from_eigbasis(0, self.R_eig)
@@ -413,11 +418,11 @@ cdef class _EigenBasisSuperElement(_BaseElement):
         )
         cdef Data res = self.H.from_eigbasis(0, res_eig)
         if out is not None:
-            return _data.add(out, res, dtype=type(state))
+            return _data.add(out, res, dtype=type(out))
         return res
 
     def linear_map(self, f, anti=False):
-        return _MapElement(self, [f])
+        return _ConstantElement(f(self.qobj(0)))
 
     def replace_arguments(self, args, cache=None):
         return self
@@ -426,9 +431,16 @@ cdef class _EigenBasisSuperElement(_BaseElement):
         return _ProdElement(left, right, [])
 
     def __mul__(left, right):
-        cdef _MapElement out
         if isinstance(left, _EigenBasisSuperElement):
-            out = _MapElement(left, [], right)
+            return _EigenBasisSuperElement(
+                (<_EigenBasisSuperElement> left).H,
+                _data.mul((<_EigenBasisSuperElement> left).R_eig, right),
+                (<_EigenBasisSuperElement> left)._dims,
+            )
         if isinstance(right, _EigenBasisSuperElement):
-            out = _MapElement(right, [], left)
-        return out
+            return _EigenBasisSuperElement(
+                (<_EigenBasisSuperElement> right).H,
+                _data.mul((<_EigenBasisSuperElement> right).R_eig, left),
+                (<_EigenBasisSuperElement> right)._dims,
+            )
+        return NotImplemented

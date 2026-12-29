@@ -498,3 +498,86 @@ def test_brmesolve_mixed_const_and_td_a_ops_large():
     )
     ref = qutip.mesolve(R_fock, psi0, tlist, e_ops=[a.dag() * a])
     np.testing.assert_allclose(res.expect[0], ref.expect[0], rtol=1e-12, atol=1e-12)
+
+
+def test_eigenbasis_rhs_algebra_large():
+    """Verify scalar mul, dag, conj, trans, and linear_map on BRSolver.rhs (N > 8)."""
+    N = 10
+    a = qutip.destroy(N)
+    H = a.dag() * a + 0.1 * (a + a.dag())
+    spec = qutip.coefficient(lambda t, w: 0.05 * (w > 0), args={"w": 0})
+    a_ops = [(a + a.dag(), spec)]
+
+    solver = qutip.BRSolver(H, a_ops)
+    R_ref = qutip.bloch_redfield_tensor(H, a_ops, fock_basis=True)
+
+    # Scalar multiplication (left, right, complex) and matmul action
+    rho = qutip.operator_to_vector(qutip.ket2dm(qutip.basis(N, 2)))
+    for c in (2.0, -0.5, 1.5 - 0.75j):
+        rhs_l = solver.rhs * c
+        rhs_r = c * solver.rhs
+        np.testing.assert_allclose(rhs_l(0).full(), (R_ref * c).full(), rtol=1e-12, atol=1e-12)
+        np.testing.assert_allclose(rhs_r(0).full(), (c * R_ref).full(), rtol=1e-12, atol=1e-12)
+        np.testing.assert_allclose(
+            rhs_l.matmul_data(0, rho.data).to_array(),
+            (R_ref * c * rho).full(),
+            rtol=1e-12,
+            atol=1e-12,
+        )
+
+    # Antilinear and linear maps (including after complex scalar multiplication)
+    scaled_rhs = solver.rhs * (1.2 + 0.4j)
+    scaled_ref = R_ref * (1.2 + 0.4j)
+    np.testing.assert_allclose(
+        scaled_rhs.dag()(0).full(), scaled_ref.dag().full(), rtol=1e-12, atol=1e-12
+    )
+    np.testing.assert_allclose(
+        scaled_rhs.conj()(0).full(), scaled_ref.conj().full(), rtol=1e-12, atol=1e-12
+    )
+    np.testing.assert_allclose(
+        scaled_rhs.trans()(0).full(), scaled_ref.trans().full(), rtol=1e-12, atol=1e-12
+    )
+    np.testing.assert_allclose(
+        solver.rhs.dag()(0).full(), R_ref.dag().full(), rtol=1e-12, atol=1e-12
+    )
+    np.testing.assert_allclose(
+        solver.rhs.linear_map(lambda q: q.trans())(0).full(),
+        R_ref.trans().full(),
+        rtol=1e-12,
+        atol=1e-12,
+    )
+
+
+def test_brmesolve_parameterized_qobjevo_spectra_large():
+    """Verify parameterized QobjEvo spectra update via args on N > 8."""
+    N = 10
+    a = qutip.destroy(N)
+    H = a.dag() * a + 0.1 * (a + a.dag())
+    psi0 = qutip.basis(N, 3)
+    tlist = np.linspace(0, 1.0, 6)
+
+    const_spec = qutip.coefficient(lambda t, w: 0.02 * (w > 0), args={"w": 0})
+    param_spec = qutip.coefficient(
+        lambda t, w, gamma: gamma * (w > 0), args={"w": 0, "gamma": 0.05}
+    )
+
+    # Mixed constant a_op (uses _EigenBasisSuperElement) + parameterized QobjEvo a_op
+    a_ops = [
+        (a + a.dag(), const_spec),
+        (qutip.QobjEvo(a + a.dag()), param_spec),
+    ]
+    solver = qutip.BRSolver(H, a_ops)
+
+    res_g1 = solver.run(psi0, tlist, e_ops=[a.dag() * a], args={"gamma": 0.05})
+    res_g2 = solver.run(psi0, tlist, e_ops=[a.dag() * a], args={"gamma": 0.30})
+
+    # Larger decay rate gamma must produce faster population decay
+    assert res_g2.expect[0][-1] < res_g1.expect[0][-1] - 0.05
+
+    # Verify exact match with explicit Fock-basis tensor for gamma=0.30
+    ref_spec = qutip.coefficient(lambda t, w: 0.30 * (w > 0), args={"w": 0})
+    R_ref = qutip.bloch_redfield_tensor(
+        H, [(a + a.dag(), const_spec), (a + a.dag(), ref_spec)], fock_basis=True
+    )
+    ref = qutip.mesolve(R_ref, psi0, tlist, e_ops=[a.dag() * a])
+    np.testing.assert_allclose(res_g2.expect[0], ref.expect[0], rtol=1e-12, atol=1e-12)

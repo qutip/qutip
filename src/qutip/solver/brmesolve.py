@@ -351,44 +351,53 @@ class BRSolver(Solver):
                 sparse_eigensolver=False,
                 br_computation_method=self.options['tensor_type'],
             )
-            R_eig_qobj = R_eig(0) if isinstance(R_eig, QobjEvo) else R_eig
-            if td_a_ops:
-                H_transform = _EigenBasisTransform(H)
+            if isinstance(R_eig, Qobj) or R_eig.isconstant:
+                R_eig_qobj = R_eig(0) if isinstance(R_eig, QobjEvo) else R_eig
+                if td_a_ops:
+                    H_transform = _EigenBasisTransform(H)
+                else:
+                    H_transform = _EigenBasisTransform.from_evecs(
+                        evecs.data, H._dims
+                    )
+                rhs = QobjEvo(
+                    _EigenBasisSuperElement(
+                        H_transform, R_eig_qobj.data, R_eig_qobj._dims
+                    )
+                )
+                if td_a_ops or td_c_ops:
+                    from .. import lindblad_dissipator
+                    from ..core.blochredfield import brterm, brcrossterm
+                    from ..core.environment import FermionicEnvironment
+                    for c_op in td_c_ops:
+                        rhs += lindblad_dissipator(c_op)
+                    for (a_op, spectra) in td_a_ops:
+                        if isinstance(spectra, FermionicEnvironment):
+                            rhs += brcrossterm(
+                                H_transform, a_op, a_op.dag(),
+                                lambda w: spectra.power_spectrum_plus(-w),
+                                self.sec_cutoff, True,
+                                br_computation_method=self.options['tensor_type'],
+                            )
+                            rhs += brcrossterm(
+                                H_transform, a_op.dag(), a_op,
+                                spectra.power_spectrum_minus,
+                                self.sec_cutoff, True,
+                                br_computation_method=self.options['tensor_type'],
+                            )
+                        else:
+                            rhs += brterm(
+                                H_transform, a_op, spectra,
+                                self.sec_cutoff, True,
+                                br_computation_method=self.options['tensor_type'],
+                            )
             else:
-                H_transform = _EigenBasisTransform.from_evecs(
-                    evecs.data, H._dims
+                rhs = bloch_redfield_tensor(
+                    *self._system,
+                    fock_basis=True,
+                    sec_cutoff=self.sec_cutoff,
+                    sparse_eigensolver=False,
+                    br_computation_method=self.options['tensor_type'],
                 )
-            rhs = QobjEvo(
-                _EigenBasisSuperElement(
-                    H_transform, R_eig_qobj.data, R_eig_qobj._dims
-                )
-            )
-            if td_a_ops or td_c_ops:
-                from .. import lindblad_dissipator
-                from ..core.blochredfield import brterm, brcrossterm
-                from ..core.environment import FermionicEnvironment
-                for c_op in td_c_ops:
-                    rhs += lindblad_dissipator(c_op)
-                for (a_op, spectra) in td_a_ops:
-                    if isinstance(spectra, FermionicEnvironment):
-                        rhs += brcrossterm(
-                            H_transform, a_op, a_op.dag(),
-                            lambda w: spectra.power_spectrum_plus(-w),
-                            self.sec_cutoff, True,
-                            br_computation_method=self.options['tensor_type'],
-                        )
-                        rhs += brcrossterm(
-                            H_transform, a_op.dag(), a_op,
-                            spectra.power_spectrum_minus,
-                            self.sec_cutoff, True,
-                            br_computation_method=self.options['tensor_type'],
-                        )
-                    else:
-                        rhs += brterm(
-                            H_transform, a_op, spectra,
-                            self.sec_cutoff, True,
-                            br_computation_method=self.options['tensor_type'],
-                        )
         else:
             rhs = bloch_redfield_tensor(
                 *self._system,
