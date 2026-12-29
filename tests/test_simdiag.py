@@ -73,6 +73,30 @@ def test_simdiag_degen_large(random_generator):
                 atol=1e-13
             )
 
+
+@pytest.mark.parametrize('scale', [1e-3, 1, 1e3])
+@pytest.mark.parametrize('seed', range(10))
+def test_simdiag_degen_default_tol(seed, scale):
+    # Rounding errors split the equal eigenvalues of these matrices by more
+    # than the default tol (see Issue #3203)
+    N = 20
+    rng = np.random.default_rng(seed)
+    U = qutip.rand_unitary(N, seed=rng)
+    commuting_matrices = [
+        scale * U * qutip.qdiags(rng.integers(0, 3, N), 0) * U.dag()
+        for _ in range(5)
+    ]
+    all_evals, evecs = qutip.simdiag(commuting_matrices)
+
+    for matrix, evals in zip(commuting_matrices, all_evals):
+        for eval, evec in zip(evals, evecs):
+            np.testing.assert_allclose(
+                (matrix * evec).full(),
+                (evec * eval).full(),
+                atol=1e-12 * scale
+            )
+
+
 def test_simdiag_orthonormal_eigenvectors():
 
     # Special matrix that used to be problematic (see Issue #2268)
