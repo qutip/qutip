@@ -1,5 +1,7 @@
 __all__ = ['spectrum', 'spectrum_correlation_fft']
 
+import functools
+
 import numpy as np
 import scipy.fftpack
 
@@ -43,7 +45,8 @@ def spectrum(H, wlist, c_ops, a_op, b_op, solver="es"):
     -------
     spectrum : array
         An array with spectrum :math:`S(\omega)` for the frequencies
-        specified in `wlist`.
+        specified in `wlist`. It is real when ``a_op == b_op.dag()``, and
+        complex otherwise.
 
     """
     if not H.issuper:
@@ -51,12 +54,22 @@ def spectrum(H, wlist, c_ops, a_op, b_op, solver="es"):
     else:
         L = H + sum([lindblad_dissipator(c) for c in c_ops])
     if solver == "es":
-        return _spectrum_es(L, wlist, a_op, b_op)
+        half_spectrum = _spectrum_es
     elif solver in ["pi", "solve"]:
-        return _spectrum_pi(L, wlist, a_op, b_op, use_pinv=solver=="pi")
-    raise ValueError(
-        f"Unrecognized choice of solver {solver} (use 'es', 'pi' or 'solve')."
-    )
+        half_spectrum = functools.partial(_spectrum_pi,
+                                          use_pinv=solver == "pi")
+    else:
+        raise ValueError(
+            f"Unrecognized choice of solver {solver} "
+            "(use 'es', 'pi' or 'solve')."
+        )
+    # The solvers integrate over tau > 0. For a Liouvillian that preserves
+    # Hermiticity, the tau < 0 half of the integral is the complex conjugate of
+    # the same quantity for b_op.dag() and a_op.dag().
+    positive = half_spectrum(L, wlist, a_op, b_op)
+    if a_op == b_op.dag():
+        return 2 * positive.real
+    return positive + half_spectrum(L, wlist, b_op.dag(), a_op.dag()).conj()
 
 
 def spectrum_correlation_fft(tlist, y, inverse=False):
@@ -122,7 +135,7 @@ def spectrum_correlation_fft(tlist, y, inverse=False):
 def _spectrum_es(L, wlist, a_op, b_op):
     r"""
     Internal function for calculating the spectrum of the correlation function
-    :math:`\left<A(\tau)B(0)\right>`.
+    :math:`\left<A(\tau)B(0)\right>`, integrated over :math:`\tau > 0` only.
     """
     # find the steady state density matrix and a_op and b_op expecation values
     rho0 = steadystate(L)
@@ -148,14 +161,11 @@ def _spectrum_es(L, wlist, a_op, b_op):
             clean_ampls.append(ampls[idx])
             prev_rate = rates[idx]
     # Remove 0 amplitude
-    rates, ampls = zip(*[
-        (rate, ampl)
-        for rate, ampl in zip(clean_rates, clean_ampls)
-        if np.abs(ampl) > settings.core["atol"]
-    ])
-    ampls, rates = np.array(ampls), np.array(rates)
+    rates, ampls = np.array(clean_rates), np.array(clean_ampls)
+    keep = np.abs(ampls) > settings.core["atol"]
+    rates, ampls = rates[keep], ampls[keep]
     LW = np.subtract.outer(1j * np.array(wlist), rates).T
-    return (ampls @ (2 / LW)).real
+    return ampls @ (1 / LW)
 
 
 #
@@ -163,7 +173,7 @@ def _spectrum_es(L, wlist, a_op, b_op):
 def _spectrum_pi(L, wlist, a_op, b_op, use_pinv=False):
     r"""
     Internal function for calculating the spectrum of the correlation function
-    :math:`\left<A(\tau)B(0)\right>`.
+    :math:`\left<A(\tau)B(0)\right>`, integrated over :math:`\tau > 0` only.
     """
     dtype = type(L.data)
     rho_ss = steadystate(L)
@@ -178,8 +188,11 @@ def _spectrum_pi(L, wlist, a_op, b_op, use_pinv=False):
     I = _data.identity[dtype](L.shape[0])
     P = _data.kron(rho, tr_vec)
     Q = I - P
+    # Remove the stationary part of ket. Its contribution grows as 1/w and
+    # only cancels up to rounding errors, so it ruins results close to w = 0.
+    ket = Q @ ket
 
-    spectrum = np.zeros(len(wlist))
+    spectrum = np.zeros(len(wlist), dtype=complex)
     for idx, w in enumerate(wlist):
         if use_pinv and np.abs(w) > settings.core["atol"]:
             # At w == 0., "L - iw" is singular
@@ -187,7 +200,7 @@ def _spectrum_pi(L, wlist, a_op, b_op, use_pinv=False):
         else:
             MMR = Q @ _data.solve(-1.0j * w * I + A, Q)
 
-        spectrum[idx] = -2 * _data.inner_op(bra, MMR, ket).real
+        spectrum[idx] = -_data.inner_op(bra, MMR, ket)
     return spectrum
 
 

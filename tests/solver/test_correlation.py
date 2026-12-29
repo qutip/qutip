@@ -88,6 +88,55 @@ def test_spectrum_solver_equivalence_to_es(spectrum):
     np.testing.assert_allclose(base, test, atol=1e-3)
 
 
+@pytest.mark.parametrize("solver", ["es", "pi", "solve"])
+def test_spectrum_cross_correlation(solver):
+    """
+    Spectrum when a_op is not b_op.dag(), against the closed form for a qubit
+    in a thermal bath. Neither operator is Hermitian, so the result has both a
+    real and an imaginary part.
+    """
+    w0, gamma_down, gamma_up = 1.0, 0.3, 0.1
+    gamma = gamma_down + gamma_up
+    H = 0.5 * w0 * qutip.sigmaz()
+    c_ops = [np.sqrt(gamma_down) * qutip.sigmam(),
+             np.sqrt(gamma_up) * qutip.sigmap()]
+    a_op = qutip.sigmap() + 2j * qutip.sigmam()
+    b_op = (1 + 1j) * qutip.sigmam() + 1j * qutip.sigmap()
+    wlist = np.linspace(-2, 2, 20)
+
+    def lorentzian(w):
+        return gamma / (w**2 + (gamma / 2)**2)
+
+    expected = ((1 + 1j) * gamma_up * lorentzian(wlist - w0)
+                - 2 * gamma_down * lorentzian(wlist + w0)) / gamma
+    spectrum = qutip.spectrum(H, wlist, c_ops, a_op, b_op, solver=solver)
+    np.testing.assert_allclose(spectrum, expected, atol=1e-10)
+    # For a_op == b_op.dag() the result is documented to be real.
+    usual = qutip.spectrum(H, wlist, c_ops, b_op.dag(), b_op, solver=solver)
+    assert np.isrealobj(usual)
+
+
+@pytest.mark.parametrize("solver", ["pi", "solve"])
+def test_spectrum_cross_correlation_near_zero(solver):
+    """<a_op><b_op> is nonzero here and must not spoil small frequencies."""
+    H = 0.5 * qutip.sigmaz() + 0.35 * qutip.sigmax()
+    c_ops = [np.sqrt(0.3) * qutip.sigmam(), np.sqrt(0.1) * qutip.sigmap()]
+    args = (H, [1e-7, 0.5], c_ops, qutip.sigmap(), qutip.sigmaz())
+    base = qutip.spectrum(*args, solver="es")
+    test = qutip.spectrum(*args, solver=solver)
+    np.testing.assert_allclose(base, test, atol=1e-10)
+
+
+@pytest.mark.parametrize("solver", ["es", "pi", "solve"])
+@pytest.mark.parametrize("b_op", [qutip.sigmam(), qutip.sigmax()],
+                         ids=["sigmam", "sigmax"])
+def test_spectrum_vanishing_correlation(solver, b_op):
+    """A correlation that is identically zero gives a zero spectrum."""
+    spectrum = qutip.spectrum(qutip.sigmaz(), [0.5, 1.0], [qutip.sigmam()],
+                              qutip.sigmap(), b_op, solver=solver)
+    np.testing.assert_allclose(spectrum, 0, atol=1e-10)
+
+
 def _trapz_2d(z, xy):
     """2D trapezium-method integration assuming a square grid."""
     dx = xy[1] - xy[0]
