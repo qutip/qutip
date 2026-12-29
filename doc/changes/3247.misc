@@ -1,0 +1,1 @@
+Speed up ``brmesolve`` and ``bloch_redfield_tensor`` via O(N^5) mode-by-mode BLAS basis transforms, sparse eigenbasis Liouvillian construction, and an eigenbasis-factored Fock-basis RHS.
