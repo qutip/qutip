@@ -1576,3 +1576,109 @@ def test_repr_latex_scientific_notation():
 
     assert r"\times" in latex
     assert "\t" not in latex
+
+
+def _latex_body(q):
+    """The LaTeX matrix itself, without the header that names the data type."""
+    latex = q._repr_latex_()
+    return latex[latex.index("$$"):]
+
+
+def _optional_repr_latex_dtypes():
+    dtypes = ["Dense", "CSR", "Dia"]
+    try:
+        import qutip_jax  # noqa: F401
+    except ImportError:
+        return dtypes
+    return dtypes + ["jax", "jaxdia"]
+
+
+class _ArrayOnlyData(_data.Data):
+    """Data-layer type with ``to_array`` and without ``as_scipy``."""
+
+    def __init__(self, array):
+        self._array = np.array(array, dtype=complex, copy=True)
+        super().__init__(self._array.shape)
+
+    def to_array(self):
+        return self._array.copy()
+
+    def copy(self):
+        return _ArrayOnlyData(self._array)
+
+
+@pytest.mark.parametrize("dtype", ["CSR", "Dia"])
+def test_repr_latex_sparse_does_not_densify(dtype):
+    """
+    Displaying a large sparse Qobj must not build the full dense matrix
+    (gh-3202).  A 3000x3000 dense complex128 array needs about 144 MB, so a
+    much smaller allocation peak shows that only the displayed entries were
+    read.
+    """
+    import tracemalloc
+
+    q = qutip.qeye(3000).to(dtype)
+    tracemalloc.start()
+    try:
+        tracemalloc.reset_peak()
+        body = _latex_body(q)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+
+    assert r"\ddots" in body
+    assert peak < 20 * 1024 ** 2
+
+
+def test_repr_latex_large_sparse_identity():
+    """The original gh-3202 case: a 120000x120000 sparse identity."""
+    body = _latex_body(qutip.qeye(120000))
+    assert r"\ddots" in body
+    assert "1" in body
+
+
+@pytest.mark.parametrize("dtype", _optional_repr_latex_dtypes())
+@pytest.mark.parametrize("shape", [
+    (1, 1), (1, 14), (14, 1), (3, 25), (25, 3), (9, 10), (10, 10),
+    (11, 11), (12, 7), (7, 12), (20, 20),
+])
+def test_repr_latex_formats_match_dense(dtype, shape):
+    rng = np.random.default_rng(3202)
+    dense = qutip.Qobj(
+        rng.normal(size=shape) + 1j * rng.normal(size=shape)
+    ).to("dense")
+    assert _latex_body(dense.to(dtype)) == _latex_body(dense)
+
+
+def test_repr_latex_data_without_as_scipy():
+    rng = np.random.default_rng(3202)
+    array = rng.normal(size=(12, 7)) + 1j * rng.normal(size=(12, 7))
+    dense = qutip.Qobj(array)
+    other = qutip.Qobj(_ArrayOnlyData(array), copy=False, isherm=False)
+    assert not hasattr(other.data, "as_scipy")
+    assert _latex_body(other) == _latex_body(dense)
+
+
+def test_repr_latex_jax_formats():
+    pytest.importorskip("qutip_jax")
+    dense = qutip.qeye(12) + qutip.destroy(12)
+    for dtype in ("jax", "jaxdia"):
+        converted = dense.to(dtype)
+        assert _latex_body(converted) == _latex_body(dense.to("dense"))
+
+
+def test_repr_latex_jaxdia_does_not_densify():
+    pytest.importorskip("qutip_jax")
+    import tracemalloc
+
+    q = qutip.qeye(3000).to("jaxdia")
+    tracemalloc.start()
+    try:
+        tracemalloc.reset_peak()
+        body = _latex_body(q)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+
+    assert r"\ddots" in body
+    assert peak < 20 * 1024 ** 2

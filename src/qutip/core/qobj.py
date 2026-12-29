@@ -94,6 +94,48 @@ def _latex_complex(x):
     return "(" + _latex_real(x.real) + sign + _latex_real(abs(x.imag)) + "j)"
 
 
+def _latex_keep_sparse(data):
+    """
+    Whether LaTeX display should read ``data`` from sparse storage.
+
+    ``sparcity()`` is ``"dense"`` by default, so plugin diagonal types such as
+    ``JaxDia`` are also recognised when converting to ``Dia`` or ``CSR`` is
+    cheaper than converting to ``Dense``.
+    """
+    if type(data).sparcity() in ("sparse", "diagonal"):
+        return True
+    dtype = type(data)
+    dense_cost = _data.to.weight.get((_data.Dense, dtype))
+    sparse_costs = [
+        cost for cost in (
+            _data.to.weight.get((_data.CSR, dtype)),
+            _data.to.weight.get((_data.Dia, dtype)),
+        )
+        if cost is not None
+    ]
+    return bool(
+        sparse_costs
+        and dense_cost is not None
+        and min(sparse_costs) < dense_cost
+    )
+
+
+def _latex_data(data):
+    """
+    Return a matrix that ``_latex_row`` can index with ``[row, col]``.
+
+    Dense formats use ``to_array()``. Sparse and diagonal formats are viewed
+    as SciPy CSR so a large object is not expanded to a full dense array.
+    ``as_scipy`` is used only on ``CSR``, which is the type that provides it
+    after any needed conversion.
+    """
+    if _latex_keep_sparse(data):
+        if not isinstance(data, _data.CSR):
+            data = _data.to(_data.CSR, data)
+        return data.as_scipy()
+    return data.to_array()
+
+
 def _latex_row(row, cols, data):
     if row is None:
         bits = (r"\ddots" if col is None else r"\vdots" for col in cols)
@@ -733,7 +775,8 @@ class Qobj:
             cols += list(range(n_cols - half_length, n_cols))
         # Make the data array.
         data = r'$$\left(\begin{array}{cc}'
-        data += r"\\".join(_latex_row(row, cols, self.data.to_array())
+        values = _latex_data(self.data)
+        data += r"\\".join(_latex_row(row, cols, values)
                            for row in rows)
         data += r'\end{array}\right)$$'
         return self._str_header() + data
