@@ -94,20 +94,46 @@ def _latex_complex(x):
     return "(" + _latex_real(x.real) + sign + _latex_real(abs(x.imag)) + "j)"
 
 
-def _latex_display_array(data, rows, cols):
+def _latex_keep_sparse(data):
     """
-    Return the entries of ``data`` that the LaTeX representation shows.
+    Whether LaTeX display should read ``data`` from sparse storage.
 
-    Only the rows and columns listed in ``rows`` and ``cols`` (ignoring the
-    ``None`` entries that mark a truncation) are extracted, so that a large
-    sparse matrix is never converted to a full dense array.
+    ``sparcity()`` is ``"dense"`` by default, so plugin diagonal types such as
+    ``JaxDia`` are also recognised when converting to ``Dia`` or ``CSR`` is
+    cheaper than converting to ``Dense``.
     """
-    row_ids = [row for row in rows if row is not None]
-    col_ids = [col for col in cols if col is not None]
-    if isinstance(data, _data.Dense):
-        return data.to_array()[np.ix_(row_ids, col_ids)]
-    sparse = data.as_scipy().tocsr()
-    return sparse[row_ids, :][:, col_ids].toarray()
+    if type(data).sparcity() in ("sparse", "diagonal"):
+        return True
+    dtype = type(data)
+    dense_cost = _data.to.weight.get((_data.Dense, dtype))
+    sparse_costs = [
+        cost for cost in (
+            _data.to.weight.get((_data.CSR, dtype)),
+            _data.to.weight.get((_data.Dia, dtype)),
+        )
+        if cost is not None
+    ]
+    return bool(
+        sparse_costs
+        and dense_cost is not None
+        and min(sparse_costs) < dense_cost
+    )
+
+
+def _latex_data(data):
+    """
+    Return a matrix that ``_latex_row`` can index with ``[row, col]``.
+
+    Dense formats use ``to_array()``. Sparse and diagonal formats are viewed
+    as SciPy CSR so a large object is not expanded to a full dense array.
+    ``as_scipy`` is used only on ``CSR``, which is the type that provides it
+    after any needed conversion.
+    """
+    if _latex_keep_sparse(data):
+        if not isinstance(data, _data.CSR):
+            data = _data.to(_data.CSR, data)
+        return data.as_scipy()
+    return data.to_array()
 
 
 def _latex_row(row, cols, data):
@@ -749,23 +775,9 @@ class Qobj:
             cols += list(range(n_cols - half_length, n_cols))
         # Make the data array.
         data = r'$$\left(\begin{array}{cc}'
-        array = _latex_display_array(self.data, rows, cols)
-        # Map the original indices onto the extracted array, keeping the
-        # ``None`` markers that stand for truncated rows and columns.
-        row_map = {
-            row: i for i, row in enumerate(r for r in rows if r is not None)
-        }
-        col_map = {
-            col: i for i, col in enumerate(c for c in cols if c is not None)
-        }
-        data += r"\\".join(
-            _latex_row(
-                None if row is None else row_map[row],
-                [None if col is None else col_map[col] for col in cols],
-                array,
-            )
-            for row in rows
-        )
+        values = _latex_data(self.data)
+        data += r"\\".join(_latex_row(row, cols, values)
+                           for row in rows)
         data += r'\end{array}\right)$$'
         return self._str_header() + data
 
