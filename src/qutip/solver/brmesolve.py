@@ -15,6 +15,7 @@ import inspect
 from time import time
 from .. import Qobj, QobjEvo, coefficient, Coefficient
 from ..core.blochredfield import bloch_redfield_tensor, SpectraCoefficient
+from ..core._brtools import _EigenBasisTransform, _EigenBasisSuperElement
 from ..core.cy.coefficient import InterCoefficient
 from ..core import data as _data
 from .solver_base import Solver
@@ -322,13 +323,89 @@ class BRSolver(Solver):
 
     def _prepare_rhs(self):
         _time_start = time()
-        rhs = bloch_redfield_tensor(
-            *self._system,
-            fock_basis=True,
-            sec_cutoff=self.sec_cutoff,
-            sparse_eigensolver=False,
-            br_computation_method=self.options['tensor_type']
-        )
+        H, a_ops, c_ops = self._system
+        const_a_ops = [
+            pair for pair in a_ops if isinstance(pair[0], Qobj)
+        ]
+        td_a_ops = [
+            pair for pair in a_ops if not isinstance(pair[0], Qobj)
+        ]
+        const_c_ops = [
+            c for c in c_ops if isinstance(c, Qobj) or c.isconstant
+        ]
+        td_c_ops = [
+            c for c in c_ops if not (isinstance(c, Qobj) or c.isconstant)
+        ]
+
+        if H.isconstant and const_a_ops and H.shape[0] > 8:
+            # Build the constant Bloch-Redfield + Liouvillian tensor in the
+            # eigenbasis (where it stays sparse) and apply it to Fock-basis
+            # states via O(N^3) basis transforms instead of materializing an
+            # O(N^4) dense Fock-basis superoperator.
+            R_eig, evecs = bloch_redfield_tensor(
+                H,
+                const_a_ops,
+                c_ops=const_c_ops,
+                fock_basis=False,
+                sec_cutoff=self.sec_cutoff,
+                sparse_eigensolver=False,
+                br_computation_method=self.options['tensor_type'],
+            )
+            if isinstance(R_eig, Qobj) or R_eig.isconstant:
+                R_eig_qobj = R_eig(0) if isinstance(R_eig, QobjEvo) else R_eig
+                if td_a_ops:
+                    H_transform = _EigenBasisTransform(H)
+                else:
+                    H_transform = _EigenBasisTransform.from_evecs(
+                        evecs.data, H._dims
+                    )
+                rhs = QobjEvo(
+                    _EigenBasisSuperElement(
+                        H_transform, R_eig_qobj.data, R_eig_qobj._dims
+                    )
+                )
+                if td_a_ops or td_c_ops:
+                    from .. import lindblad_dissipator
+                    from ..core.blochredfield import brterm, brcrossterm
+                    from ..core.environment import FermionicEnvironment
+                    for c_op in td_c_ops:
+                        rhs += lindblad_dissipator(c_op)
+                    for (a_op, spectra) in td_a_ops:
+                        if isinstance(spectra, FermionicEnvironment):
+                            rhs += brcrossterm(
+                                H_transform, a_op, a_op.dag(),
+                                lambda w: spectra.power_spectrum_plus(-w),
+                                self.sec_cutoff, True,
+                                br_computation_method=self.options['tensor_type'],
+                            )
+                            rhs += brcrossterm(
+                                H_transform, a_op.dag(), a_op,
+                                spectra.power_spectrum_minus,
+                                self.sec_cutoff, True,
+                                br_computation_method=self.options['tensor_type'],
+                            )
+                        else:
+                            rhs += brterm(
+                                H_transform, a_op, spectra,
+                                self.sec_cutoff, True,
+                                br_computation_method=self.options['tensor_type'],
+                            )
+            else:
+                rhs = bloch_redfield_tensor(
+                    *self._system,
+                    fock_basis=True,
+                    sec_cutoff=self.sec_cutoff,
+                    sparse_eigensolver=False,
+                    br_computation_method=self.options['tensor_type'],
+                )
+        else:
+            rhs = bloch_redfield_tensor(
+                *self._system,
+                fock_basis=True,
+                sec_cutoff=self.sec_cutoff,
+                sparse_eigensolver=False,
+                br_computation_method=self.options['tensor_type']
+            )
         self._init_rhs_time = time() - _time_start
         return rhs
 
