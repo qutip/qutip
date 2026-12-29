@@ -181,8 +181,10 @@ class TestMultiTrajResult:
             # The fixed weight trajectory is not counted
             result = Result(multiresult._raw_ops, multiresult.options)
             result.collapse = []
+            # The deterministic trajectory has no noise.
+            scale = 0 if include_no_jump and k == 0 else noise
             for t in range(N):
-                delta = 1 + noise * self.random_generator.standard_normal()
+                delta = 1 + scale * self.random_generator.standard_normal()
                 state = qutip.basis(N, t) * delta
                 if dm:
                     state = state.proj()
@@ -287,7 +289,6 @@ class TestMultiTrajResult:
         for i, (s1, s2) in enumerate(zip(m_res.average_states, result_trace)):
             assert s1 == s2 * qutip.fock_dm(10, i)
 
-    @pytest.mark.flaky(reruns=2)
     @pytest.mark.parametrize('keep_runs_results', [True, False])
     @pytest.mark.parametrize('include_no_jump', [True, False])
     @pytest.mark.parametrize(["e_ops", "results"], [
@@ -313,7 +314,7 @@ class TestMultiTrajResult:
             keep_runs_results=keep_runs_results, store_final_state=True
         )
         m_res = MultiTrajResult(e_ops, opt, stats={})
-        self._fill_trajectories(m_res, N, ntraj, noise=0.01,
+        self._fill_trajectories(m_res, N, ntraj, noise=0.005,
                                 include_no_jump=include_no_jump)
 
         for expect, expected in zip(m_res.average_expect, results):
@@ -321,7 +322,7 @@ class TestMultiTrajResult:
                                        atol=1e-14, rtol=0.02)
 
         for variance, expected in zip(m_res.std_expect, results):
-            np.testing.assert_allclose(variance, 0.02 * expected,
+            np.testing.assert_allclose(variance, 0.01 * expected,
                                        atol=1e-14, rtol=0.9)
 
         if keep_runs_results:
