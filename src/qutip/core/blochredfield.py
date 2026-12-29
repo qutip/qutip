@@ -8,6 +8,7 @@ from typing import overload, Union
 
 from qutip.settings import settings as qset
 from . import Qobj, QobjEvo, liouvillian, coefficient, sprepost
+from . import data as _data
 from ._brtools import SpectraCoefficient, _EigenBasisTransform
 from .cy.coefficient import InterCoefficient, Coefficient
 from ._brtensor import _BlochRedfieldElement, _BlochRedfieldCrossElement
@@ -125,35 +126,90 @@ def bloch_redfield_tensor(
         Hamiltonian basis and the eigenvectors of the Hamiltonian as hstacked
         column.
     """
-    R = liouvillian(H, c_ops)
     H_transform = _EigenBasisTransform(QobjEvo(H), sparse=sparse_eigensolver)
 
     if fock_basis:
+        R = liouvillian(H, c_ops)
+        R_eig_const = None
         for (a_op, spectra) in a_ops:
+            is_const_term = H_transform.isconstant and isinstance(a_op, Qobj)
             if isinstance(spectra, FermionicEnvironment):
-                R += brcrossterm(
-                    H_transform, a_op, a_op.dag(),
-                    lambda w: spectra.power_spectrum_plus(-w), sec_cutoff,
-                    True, br_computation_method=br_computation_method
-                )
-                R += brcrossterm(
-                    H_transform, a_op.dag(), a_op,
-                    spectra.power_spectrum_minus, sec_cutoff, True,
-                    br_computation_method=br_computation_method
-                )
+                if is_const_term:
+                    term1 = brcrossterm(
+                        H_transform, a_op, a_op.dag(),
+                        lambda w: spectra.power_spectrum_plus(-w), sec_cutoff,
+                        False, br_computation_method=br_computation_method
+                    )[0]
+                    term2 = brcrossterm(
+                        H_transform, a_op.dag(), a_op,
+                        spectra.power_spectrum_minus, sec_cutoff, False,
+                        br_computation_method=br_computation_method
+                    )[0]
+                    R_eig_const = (
+                        term1 + term2 if R_eig_const is None
+                        else R_eig_const + term1 + term2
+                    )
+                else:
+                    R += brcrossterm(
+                        H_transform, a_op, a_op.dag(),
+                        lambda w: spectra.power_spectrum_plus(-w), sec_cutoff,
+                        True, br_computation_method=br_computation_method
+                    )
+                    R += brcrossterm(
+                        H_transform, a_op.dag(), a_op,
+                        spectra.power_spectrum_minus, sec_cutoff, True,
+                        br_computation_method=br_computation_method
+                    )
             else:
-                R += brterm(H_transform, a_op, spectra, sec_cutoff, True,
-                            br_computation_method=br_computation_method)
+                if is_const_term:
+                    term = brterm(
+                        H_transform, a_op, spectra, sec_cutoff, False,
+                        br_computation_method=br_computation_method
+                    )[0]
+                    R_eig_const = (
+                        term if R_eig_const is None else R_eig_const + term
+                    )
+                else:
+                    R += brterm(H_transform, a_op, spectra, sec_cutoff, True,
+                                br_computation_method=br_computation_method)
+        if R_eig_const is not None:
+            R += Qobj(
+                H_transform.from_eigbasis(0, R_eig_const.data),
+                dims=R_eig_const.dims,
+                copy=False,
+                superrep="super",
+            )
         return R
     else:
-        # When the Hamiltonian is time-dependent, the transformation of `L` to
-        # eigenbasis is not optimized.
-        if isinstance(R, QobjEvo):
-            # The `sprepost` will be computed 2 times for each parts of `R`.
-            # Compressing the QobjEvo will lower the number of parts.
-            R.compress()
         evec = H_transform.as_Qobj()
-        R = sprepost(evec.dag(), evec) @ R @ sprepost(evec, evec.dag())
+        if H_transform.isconstant and not H.issuper:
+            H_eig = Qobj(
+                _data.diag([H_transform.eigenvalues(0)], [0], shape=H.shape),
+                dims=H.dims,
+                copy=False,
+            )
+            if isinstance(H, QobjEvo):
+                H_eig = QobjEvo(H_eig)
+            c_ops_eig = []
+            evec_dag = evec.dag()
+            for c_op in (c_ops or []):
+                if c_op.issuper:
+                    c_ops_eig.append(
+                        sprepost(evec_dag, evec) @ c_op
+                        @ sprepost(evec, evec_dag)
+                    )
+                else:
+                    c_ops_eig.append(evec_dag @ c_op @ evec)
+            R = liouvillian(H_eig, c_ops_eig)
+        else:
+            R = liouvillian(H, c_ops)
+            # When the Hamiltonian is time-dependent, the transformation of
+            # `L` to eigenbasis is not optimized.
+            if isinstance(R, QobjEvo):
+                # The `sprepost` will be computed 2 times for each parts of
+                # `R`. Compressing the QobjEvo will lower the number of parts.
+                R.compress()
+            R = sprepost(evec.dag(), evec) @ R @ sprepost(evec, evec.dag())
         for (a_op, spectra) in a_ops:
             if isinstance(spectra, FermionicEnvironment):
                 R += brcrossterm(
@@ -169,7 +225,7 @@ def bloch_redfield_tensor(
             else:
                 R += brterm(H_transform, a_op, spectra, sec_cutoff, False,
                             br_computation_method=br_computation_method)[0]
-        return R, H_transform.as_Qobj()
+        return R, evec
 
 @overload
 def brterm(

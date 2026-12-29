@@ -8,6 +8,7 @@ import warnings
 cimport cython
 
 from qutip.core.cy.qobjevo cimport QobjEvo
+from qutip.core.cy._element cimport _BaseElement, _MapElement, _ProdElement
 from qutip.core.cy.coefficient cimport Coefficient
 from qutip.core.data cimport Data, Dense, idxint
 import qutip.core.data as _data
@@ -185,6 +186,29 @@ class _eigen_qevo:
         return Qobj(data, copy=False, dims=self.out_dims)
 
 
+cdef Data _transform_super_basis(Data U_data, Data R_data):
+    """
+    Compute (U.conj() ⊗ U) @ R @ (U.conj() ⊗ U).dag() in O(N^5) time and
+    O(N^4) memory via 4 mode-by-mode BLAS contractions instead of forming
+    the N^2 x N^2 Kronecker product and doing O(N^6) dense matmuls.
+    """
+    cdef int N = U_data.shape[0]
+    cdef int N2 = N * N
+    cdef int N3 = N2 * N
+    U = np.ascontiguousarray(U_data.to_array())
+    U_c = np.ascontiguousarray(U.conj())
+    U_ct = np.ascontiguousarray(U_c.T)
+    R = np.ascontiguousarray(R_data.to_array())
+
+    # Viewing R[a*N + b, c*N + d] as R[a, b, c, d]:
+    # out[p, q, r, s] = sum_{a,b,c,d} U*[p,a] U[q,b] R[a,b,c,d] U[r,c] U*[s,d]
+    T = U_c @ R.reshape(N, N3)
+    T = T.reshape(N3, N) @ U_ct
+    T = np.matmul(U, T.reshape(N, N, N2))
+    T = np.matmul(U, T.reshape(N2, N, N))
+    return _data.to(type(R_data), _data.Dense(T.reshape(N2, N2), copy=False))
+
+
 cdef class _EigenBasisTransform:
     """
     For an hermitian operator, compute the eigenvalues and eigenstates and do
@@ -222,6 +246,19 @@ cdef class _EigenBasisTransform:
 
         self._t = np.nan
         self._evecs_inv = None
+
+    @classmethod
+    def from_evecs(cls, Data evecs, object dims):
+        """Construct a constant transform directly from precomputed evecs."""
+        cdef _EigenBasisTransform obj = cls.__new__(cls)
+        obj.oper = None
+        obj.isconstant = True
+        obj.size = evecs.shape[0]
+        obj._evecs = evecs
+        obj._eigvals = None
+        obj._t = np.nan
+        obj._evecs_inv = None
+        return obj
 
     def as_Qobj(self):
         """Make an Qobj or QobjEvo of the eigenvectors."""
@@ -294,8 +331,7 @@ cdef class _EigenBasisTransform:
                                 self.evecs(t), dtype=type(fock))
 
         elif fock.shape[0] == self.size**2 and fock.shape[0] == fock.shape[1]:
-            temp = self._S_converter_inverse(t)
-            return _data.matmul(matmul_var_data(temp, fock, 3, 0), temp, dtype=type(fock))
+            return _transform_super_basis(self._inv(t), fock)
 
         raise ValueError("Could not convert the Qobj's data to eigenbasis: "
                          "can't guess type from shape.")
@@ -328,8 +364,71 @@ cdef class _EigenBasisTransform:
             return matmul_var_data(_data.matmul(temp, eig), temp, 0, 3)
 
         elif eig.shape[0] == self.size**2 and eig.shape[0] == eig.shape[1]:
-            temp = self._S_converter_inverse(t)
-            return _data.matmul(temp, matmul_var_data(eig, temp, 0, 3), dtype=type(eig))
+            return _transform_super_basis(self.evecs(t), eig)
 
         raise ValueError("Could not convert the Qobj's data from eigenbasis: "
                          "can't guess type from shape.")
+
+
+cdef class _EigenBasisSuperElement(_BaseElement):
+    """
+    Constant superoperator stored in the eigenbasis of a constant Hamiltonian,
+    acting on Fock-basis states in ``matmul_data_t`` by transforming the state
+    in O(N^3) rather than materializing the dense N^2 x N^2 Fock-basis tensor.
+    """
+    cdef readonly _EigenBasisTransform H
+    cdef readonly Data R_eig
+    cdef readonly (idxint, idxint) shape
+    cdef readonly list dims
+    cdef readonly object _dims
+    cdef readonly bint _is_constant
+    cdef Data _fock_cache
+
+    def __init__(self, _EigenBasisTransform H, Data R_eig, object dims):
+        self.H = H
+        self.R_eig = R_eig
+        self.shape = R_eig.shape
+        self._dims = dims
+        self.dims = dims.as_list() if hasattr(dims, 'as_list') else dims
+        self._is_constant = True
+        self._fock_cache = None
+
+    cpdef object qobj(self, t):
+        return Qobj(self.data(t), dims=self.dims, copy=False, superrep="super")
+
+    cpdef object coeff(self, t):
+        return 1.
+
+    cpdef Data data(self, t):
+        if self._fock_cache is None:
+            self._fock_cache = self.H.from_eigbasis(0, self.R_eig)
+        return self._fock_cache
+
+    cdef Data matmul_data_t(
+        self, t, Data state, Data out=None, double complex scale=1
+    ):
+        cdef Data state_eig = self.H.to_eigbasis(0, state)
+        cdef Data res_eig = _data.matmul(
+            self.R_eig, state_eig, scale, dtype=type(state)
+        )
+        cdef Data res = self.H.from_eigbasis(0, res_eig)
+        if out is not None:
+            return _data.add(out, res, dtype=type(state))
+        return res
+
+    def linear_map(self, f, anti=False):
+        return _MapElement(self, [f])
+
+    def replace_arguments(self, args, cache=None):
+        return self
+
+    def __matmul__(left, right):
+        return _ProdElement(left, right, [])
+
+    def __mul__(left, right):
+        cdef _MapElement out
+        if isinstance(left, _EigenBasisSuperElement):
+            out = _MapElement(left, [], right)
+        if isinstance(right, _EigenBasisSuperElement):
+            out = _MapElement(right, [], left)
+        return out

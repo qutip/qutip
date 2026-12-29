@@ -517,3 +517,33 @@ def test_bloch_redfield_tensor_complex_hamiltonian_basis(fermionic):
     np.testing.assert_allclose(
         fock_computed.full(), eig_computed.full(), rtol=1e-13, atol=1e-13
     )
+
+
+def test_bloch_redfield_tensor_eigenbasis_stays_sparse():
+    """
+    Verify bloch_redfield_tensor(..., fock_basis=False) preserves CSR sparsity
+    when br_computation_method='sparse' and c_ops is empty, and matches
+    fock_basis=True under exact basis transformation.
+    """
+    N = 10
+    a = qutip.destroy(N)
+    H = a.dag() * a + 0.2 * (a + a.dag()) + 0.05j * (a - a.dag())
+    a_ops = [
+        (a + a.dag(), lambda w: 0.1 * (w > 0)),
+        (1j * (a - a.dag()), lambda w: 0.05 * (w > 0)),
+    ]
+    R_eig, evecs = bloch_redfield_tensor(
+        H, a_ops, sec_cutoff=0.1, fock_basis=False,
+        br_computation_method="sparse",
+    )
+    assert isinstance(R_eig.data, qutip.core.data.CSR)
+
+    R_fock = bloch_redfield_tensor(
+        H, a_ops, sec_cutoff=0.1, fock_basis=True,
+        br_computation_method="sparse",
+    )
+    S = qutip.sprepost(evecs, evecs.dag())
+    R_reconstructed = S @ R_eig @ S.dag()
+    np.testing.assert_allclose(
+        R_fock.full(), R_reconstructed.full(), rtol=1e-13, atol=1e-13
+    )

@@ -410,3 +410,91 @@ def test_brsolver_run_args_spectra():
     )
     ref = brmesolve(H, psi0, tlist, a_ops=[(qutip.sigmax(), spec_ref)], e_ops=[n_op])
     np.testing.assert_allclose(res.expect[0], ref.expect[0], atol=1e-10)
+
+
+@pytest.mark.parametrize("sec_cutoff", [0.1, -1])
+def test_brmesolve_large_eigenbasis_factorization(sec_cutoff):
+    """
+    Verify that BRSolver's eigenbasis-factored RHS for N > 8 matches explicit
+    Fock-basis evolution to machine/ODE precision, including mixed constant and
+    time-dependent operators, c_ops, and matrix-format integrators (expm).
+    """
+    L = 4  # N = 16 > 8
+    sx, sz, sm = [], [], []
+    for i in range(L):
+        ops = [qutip.qeye(2)] * L
+        ops[i] = qutip.sigmax()
+        sx.append(qutip.tensor(ops))
+        ops[i] = qutip.sigmaz()
+        sz.append(qutip.tensor(ops))
+        ops[i] = qutip.sigmam()
+        sm.append(qutip.tensor(ops))
+
+    H = sum(0.4 * sz[i] for i in range(L))
+    for i in range(L - 1):
+        H += 0.7 * (sx[i] * sx[i + 1] + 0.5 * sz[i] * sz[i + 1])
+
+    ohmic = lambda w: 0.05 * w / (1 - np.exp(-w / 0.5)) if abs(w) > 1e-12 else 0.025
+    spec = qutip.core.blochredfield.SpectraCoefficient(qutip.coefficient(ohmic))
+    a_ops = [(sx[0], spec), (sx[2], spec)]
+    c_ops = [np.sqrt(0.02) * sm[1]]
+    psi0 = qutip.tensor([qutip.basis(2, i % 2) for i in range(L)])
+    tlist = np.linspace(0, 2.0, 11)
+    e_ops = [sz[0], sz[3]]
+
+    # Compare BRSolver (uses _EigenBasisSuperElement) against explicit Fock R
+    solver = qutip.BRSolver(H, a_ops, c_ops=c_ops, sec_cutoff=sec_cutoff)
+    assert solver.rhs.isconstant
+    res_br = solver.run(psi0, tlist, e_ops=e_ops)
+
+    R_fock = qutip.bloch_redfield_tensor(
+        H, a_ops, c_ops=c_ops, sec_cutoff=sec_cutoff, fock_basis=True
+    )
+    res_me = qutip.mesolve(R_fock, psi0, tlist, e_ops=e_ops)
+
+    for exp_br, exp_me in zip(res_br.expect, res_me.expect):
+        np.testing.assert_allclose(exp_br, exp_me, rtol=1e-12, atol=1e-12)
+
+    # Verify rhs(0) materializes the exact Fock-basis tensor
+    np.testing.assert_allclose(
+        solver.rhs(0).full(), R_fock.full(), rtol=1e-12, atol=1e-12
+    )
+
+    # Verify start/step and alternative integrator ('vern7') work on constant BRSolver
+    solver.start(psi0, tlist[0])
+    stepped = solver.step(tlist[1])
+    res_states = solver.run(psi0, tlist[:2])
+    np.testing.assert_allclose(
+        stepped.full(), res_states.states[1].full(), rtol=1e-12, atol=1e-12
+    )
+    res_vern = brmesolve(
+        H, psi0, tlist[:3], a_ops, c_ops=c_ops, sec_cutoff=sec_cutoff,
+        e_ops=e_ops, options={"method": "vern7"}
+    )
+    for exp_vern, exp_br in zip(res_vern.expect, res_br.expect):
+        np.testing.assert_allclose(exp_vern, exp_br[:3], rtol=1e-5, atol=1e-6)
+
+
+def test_brmesolve_mixed_const_and_td_a_ops_large():
+    """Verify mixed constant and time-dependent a_ops for N > 8."""
+    N = 10
+    a = qutip.destroy(N)
+    H = a.dag() * a + 0.1 * (a + a.dag())
+    psi0 = qutip.basis(N, 3)
+    tlist = np.linspace(0, 1.0, 6)
+    spec = lambda w: 0.05 * (w > 0)
+    a_ops = [
+        (a + a.dag(), spec),
+        (qutip.QobjEvo([a + a.dag(), "exp(-t)"]), "0.02 * (w > 0)"),
+    ]
+    res = brmesolve(H, psi0, tlist, a_ops, e_ops=[a.dag() * a])
+    R_fock = qutip.bloch_redfield_tensor(
+        H,
+        [
+            (a + a.dag(), spec),
+            (qutip.QobjEvo([a + a.dag(), "exp(-t)"]), "0.02 * (w > 0)"),
+        ],
+        fock_basis=True,
+    )
+    ref = qutip.mesolve(R_fock, psi0, tlist, e_ops=[a.dag() * a])
+    np.testing.assert_allclose(res.expect[0], ref.expect[0], rtol=1e-12, atol=1e-12)

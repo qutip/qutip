@@ -276,6 +276,15 @@ cdef class QobjEvo:
             qobj = op[0]
         elif isinstance(op, _BaseElement):
             out = op
+            if hasattr(op, '_dims') and hasattr(op, 'shape'):
+                if self._dims is None:
+                    self._dims = op._dims
+                    self.shape = op.shape
+                elif self._dims != op._dims:
+                    raise ValueError(
+                        f"Inconsistent dimensions {self._dims} and {op._dims}"
+                    )
+                return out
             qobj = op.qobj(0)
         elif callable(op):
             out = _FuncElement(op, args, style=function_style)
@@ -958,8 +967,11 @@ cdef class QobjEvo:
     @property
     def isconstant(self):
         """Does the system change depending on ``t``"""
-        return not any(type(element) is not _ConstantElement
-                       for element in self.elements)
+        return not any(
+            type(element) is not _ConstantElement
+            and not getattr(element, '_is_constant', False)
+            for element in self.elements
+        )
 
     @property
     def isoper(self):
