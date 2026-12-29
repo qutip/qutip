@@ -871,6 +871,8 @@ def prony_methods(method: Literal["prony", "esprit"],
         The input signal (1D complex array).
     n: int
         Desired number of modes to  use as estimation (rank of the signal).
+        For ESPRIT it must be at least 1 and smaller than
+        ``len(signal) // 2``.
 
     Returns
     -------
@@ -880,16 +882,22 @@ def prony_methods(method: Literal["prony", "esprit"],
         A list of tuples containing the amplitudes and phases
         of our approximation
     """
-    if method != "prony":
-        n = len(signal)-n
-    hankel0 = hankel(c=signal[:n], r=signal[n - 1: -1])
-    hankel1 = hankel(c=signal[1: n + 1], r=signal[n:])
     if method == "prony":
+        hankel0 = hankel(c=signal[:n], r=signal[n - 1: -1])
+        hankel1 = hankel(c=signal[1: n + 1], r=signal[n:])
         pencil_matrix = lstsq(hankel0.T, hankel1.T)[0]
         phases = eigvals(pencil_matrix.T)
     elif method == "esprit":
-        U1, _, _ = svd(hankel0)
-        pencil_matrix = np.linalg.pinv(U1.T @ hankel0) @ (U1.T @ hankel1)
+        half = len(signal) // 2
+        if not 1 <= n < half:
+            raise ValueError(f"n must be between 1 and {half - 1}, got {n}.")
+        # Build the Hankel matrix from the whole signal and only then
+        # truncate it to the n dominant singular vectors.
+        _, _, Vh = svd(hankel(c=signal[:half], r=signal[half - 1:]),
+                       full_matrices=False)
+        subspace = Vh[:n].T
+        # Shift invariance of the signal subspace
+        pencil_matrix = lstsq(subspace[:-1], subspace[1:])[0]
         phases = eigvals(pencil_matrix)
     vandermonte = np.array(
         [[phase**k for phase in phases] for k in range(len(signal))])
