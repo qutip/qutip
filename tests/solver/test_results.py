@@ -405,7 +405,6 @@ class TestMultiTrajResult:
         if keep_runs_results:
             assert "Trajectories saved." in repr
 
-    @pytest.mark.flaky(reruns=2)
     @pytest.mark.parametrize('keep_runs_results1', [True, False])
     @pytest.mark.parametrize('keep_runs_results2', [True, False])
     def test_merge_result(self, keep_runs_results1, keep_runs_results2):
@@ -414,13 +413,13 @@ class TestMultiTrajResult:
             keep_runs_results=keep_runs_results1, store_states=True
         )
         m_res1 = MultiTrajResult([qutip.num(10)], opt, stats={"run time": 1})
-        self._fill_trajectories(m_res1, N, 10, noise=0.1)
+        self._fill_trajectories(m_res1, N, 10, noise=0.03)
 
         opt = fill_options(
             keep_runs_results=keep_runs_results2, store_states=True
         )
         m_res2 = MultiTrajResult([qutip.num(10)], opt, stats={"run time": 2})
-        self._fill_trajectories(m_res2, N, 30, noise=0.1)
+        self._fill_trajectories(m_res2, N, 30, noise=0.03)
 
         merged_res = m_res1 + m_res2
         assert merged_res.num_trajectories == 40
