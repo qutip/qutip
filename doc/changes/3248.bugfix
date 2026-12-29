@@ -1,0 +1,2 @@
+Fix ``spectrum`` returning wrong values when ``a_op`` is not ``b_op.dag()``: it now returns the complex two-sided spectrum.
+Also reduce its loss of precision near zero frequency with ``solver="pi"``, and fix its error on a vanishing correlation with ``solver="es"``.
