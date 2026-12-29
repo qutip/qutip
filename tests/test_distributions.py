@@ -1,6 +1,6 @@
 import numpy as np
 from scipy.special import factorial, hermite
-from qutip import basis, tensor, rand_dm
+from qutip import basis, tensor, rand_dm, rand_ket
 import pytest
 from qutip.distributions import (
     TwoModeQuadratureCorrelation, HarmonicOscillatorWaveFunction,
@@ -190,6 +190,43 @@ def test_harmonic_oscillator_probability_function_update(density_matrix):
     assert prob_func.data.shape == (250,)  
     assert prob_func.data.min() >= 0  
     assert np.isclose(prob_func.data.sum() * (prob_func.xvecs[0][1] - prob_func.xvecs[0][0]), 1.0, atol=1e-2) 
+
+# Tests for the dependence on the oscillator frequency.
+
+def _oscillator_eigenfunctions(N, omega, x):
+    """Textbook eigenfunctions for hbar = m = 1, shape (N, len(x))."""
+    y = np.sqrt(omega) * x
+    return np.array([
+        (omega / np.pi) ** 0.25 / np.sqrt(2.0 ** n * factorial(n))
+        * hermite(n)(y) * np.exp(-y ** 2 / 2)
+        for n in range(N)
+    ])
+
+
+@pytest.mark.parametrize("omega", [0.5, 1.0, 2.5])
+def test_harmonic_oscillator_wavefunction_omega(omega):
+    psi = rand_ket(4, seed=1)
+    wavefunc = HarmonicOscillatorWaveFunction(psi, omega, extent=[-12, 12])
+    x = wavefunc.xvecs[0]
+
+    expected = psi.full()[:, 0] @ _oscillator_eigenfunctions(4, omega, x)
+    np.testing.assert_allclose(wavefunc.data, expected, atol=1e-12)
+    norm = np.sum(np.abs(wavefunc.data) ** 2) * (x[1] - x[0])
+    np.testing.assert_allclose(norm, 1.0, atol=1e-8)
+
+
+@pytest.mark.parametrize("omega", [0.5, 1.0, 2.5])
+def test_harmonic_oscillator_probability_function_omega(omega):
+    rho = rand_dm(4, seed=1)
+    prob = HarmonicOscillatorProbabilityFunction(rho, omega, extent=[-12, 12])
+    x = prob.xvecs[0]
+
+    rows = _oscillator_eigenfunctions(4, omega, x)
+    expected = np.einsum("mx,mn,nx->x", rows, rho.full(), rows)
+    np.testing.assert_allclose(prob.data, expected, atol=1e-12)
+    norm = np.sum(prob.data) * (x[1] - x[0])
+    np.testing.assert_allclose(norm, 1.0, atol=1e-8)
+
 
 # Tests for two-mode quantum system properties.
 
