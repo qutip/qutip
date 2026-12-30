@@ -10,8 +10,10 @@ __all__ = ['basis', 'qutrit_basis', 'coherent', 'coherent_dm', 'fock_dm',
            'ghz_state']
 
 import itertools
+import math
 import numbers
 import warnings
+from decimal import Context, Decimal, localcontext
 from collections.abc import Iterator
 from typing import Literal
 import numpy as np
@@ -213,6 +215,57 @@ def qutrit_basis(*, dtype: LayerType = None) -> list[Qobj]:
 _COHERENT_METHODS = ('operator', 'analytic')
 
 
+def _coherent_phase(alpha, radius, n):
+    """Phase of alpha**n, computed once at the recurrence's starting point."""
+    if not alpha.imag or not alpha.real:
+        return (alpha / radius)**(n % 4)
+    # An angular error in a rounded unit vector is multiplied by n.
+    # Use extra precision for the O(log n) complex squarings only.
+    with localcontext(Context(prec=40)):
+        x = Decimal.from_float(alpha.real)
+        y = Decimal.from_float(alpha.imag)
+        norm = (x*x + y*y).sqrt()
+        x, y = x / norm, y / norm
+        a, b = Decimal(1), Decimal(0)
+        while n:
+            if n % 2:
+                a, b = a*x - b*y, a*y + b*x
+            x, y = x*x - y*y, 2*x*y
+            n //= 2
+    return complex(a, b)
+
+
+def _coherent_large(N, alpha, offset, radius):
+    """Start at the largest included coefficient and recurse outwards."""
+    mean = radius * radius
+    if mean == 0 or math.isinf(mean):
+        return np.zeros(N, dtype=complex)
+    n = int(min(max(int(mean), offset), offset + N - 1))
+    if n < 64 or mean < 1:
+        log_p = 2*n*math.log(radius) - mean - math.lgamma(n + 1)
+    else:
+        # Expand log(n!) to avoid cancellation near the Poisson mode.
+        # The first omitted Stirling term is below 2e-16 for n >= 64.
+        delta = (mean - n) / n
+        log_ratio = math.log1p(delta) if delta > -0.5 else math.log(mean / n)
+        correction = (1/12 - (1/360 - 1/(1260*n**2))/n**2) / n
+        log_p = (n * (log_ratio - delta)
+                 - 0.5 * math.log(2 * math.pi * n) - correction)
+
+    magnitude = math.exp(0.5 * log_p)
+    if magnitude == 0:
+        return np.zeros(N, dtype=complex)
+
+    pivot = n - offset
+    data = np.sqrt(np.arange(offset, offset+N, dtype=complex))
+    data[:pivot] = data[1:pivot+1] / alpha
+    data[pivot+1:] = alpha / data[pivot+1:]
+    data[pivot] = magnitude * _coherent_phase(alpha, radius, n)
+    np.cumprod(data[pivot::-1], out=data[pivot::-1])
+    np.cumprod(data[pivot:], out=data[pivot:])
+    return data
+
+
 def coherent(
     N: int,
     alpha: float,
@@ -290,6 +343,14 @@ def coherent(
         return (displace(N, alpha, dtype=dtype) @ basis(N, 0)).to(dtype)
 
     elif method == "analytic":
+        # Avoid a subnormal vacuum seed or an overflowing offset power.
+        # Keep real powers real and avoid narrow NumPy scalar arithmetic.
+        alpha = (float(alpha) if isinstance(alpha, numbers.Real)
+                 else complex(alpha))
+        radius = math.hypot(alpha.real, alpha.imag)
+        if radius > 37 or offset >= 64:
+            data = _coherent_large(N, alpha, offset, radius)
+            return Qobj(data, dims=[[N], [1]], copy=False, dtype=dtype)
         sqrtn = np.sqrt(np.arange(offset, offset+N, dtype=complex))
         sqrtn[0] = 1  # Get rid of divide by zero warning
         data = alpha / sqrtn
@@ -297,7 +358,7 @@ def coherent(
             data[0] = np.exp(-abs(alpha)**2 / 2.0)
         else:
             s = np.prod(np.sqrt(np.arange(1, offset + 1)))  # sqrt factorial
-            data[0] = np.exp(-abs(alpha)**2 * 0.5) * alpha**offset / s
+            data[0] = np.exp(-abs(alpha)**2 * 0.5) * alpha**int(offset) / s
         np.cumprod(data, out=sqrtn)  # Reuse sqrtn array
         return Qobj(sqrtn, dims=[[N], [1]], copy=False, dtype=dtype)
     raise TypeError(
