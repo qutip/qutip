@@ -1,0 +1,1 @@
+Fixed the operator order in the correlation_matrix and covariance_matrix docstrings and added tests for qutip.continuous_variables.
