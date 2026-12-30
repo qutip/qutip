@@ -1,0 +1,1 @@
+Preserve high Fock-state wavefunctions at real positions and analytic coherent-state coefficients when the initial Gaussian underflows. Avoid overflow in analytic coherent states with a large Fock offset.

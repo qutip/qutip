@@ -110,6 +110,57 @@ def test_dm(dm):
     assert rho.tr() == pytest.approx(1.0)
 
 
+@pytest.mark.parametrize("alpha", [
+    np.float32(15), np.complex64(9 + 12j), 38.5, 38.6, 39, 40, 40j, 24 + 32j,
+])
+def test_coherent_large_analytic(alpha):
+    ket = qutip.coherent(2500, alpha, method="analytic")
+    assert ket.norm() == pytest.approx(1, abs=1e-12)
+
+
+def test_coherent_large_truncated():
+    # P(X < 1600) for Poisson X with mean 1600.
+    ket = qutip.coherent(1600, 40, method="analytic")
+    assert ket.norm()**2 == pytest.approx(0.4966754694692917, abs=1e-13)
+    # Even the early tail can contain representable coefficients.
+    tail = qutip.coherent(41, 40, method="analytic")
+    np.testing.assert_allclose(tail[40, 0], 4.9089837721929e-308,
+                               rtol=1e-12, atol=0)
+
+
+def test_coherent_large_offset():
+    # exp(-|alpha|**2 / 2) * alpha**n / sqrt(n!) at n = 1600.
+    ket = qutip.coherent(3, 24 + 32j, offset=1599)
+    peak = 0.06661039603065957 + 0.07440492395073237j
+    assert ket[1, 0] == pytest.approx(peak, abs=1e-13)
+    assert ket[0, 0] == pytest.approx(peak * 40 / (24 + 32j), abs=1e-13)
+    assert ket[2, 0] == pytest.approx(peak * (24 + 32j) / np.sqrt(1601),
+                                      abs=1e-13)
+    assert qutip.coherent_dm(3, 24 + 32j, offset=1599) == ket.proj()
+
+
+def test_coherent_phase_at_large_offset():
+    # Evaluate exp(-|alpha|**2/2) * alpha**n / sqrt(n!) at 95 digits.
+    ket = qutip.coherent(2, 300 + 400j, offset=250000)
+    expected = 0.02330366102381585 - 0.01596319760350274j
+    np.testing.assert_allclose(ket[0, 0], expected, rtol=1e-12, atol=0)
+
+
+def test_coherent_large_imaginary():
+    ket = qutip.coherent(4, 40j, offset=1600).full().ravel()
+    assert np.all(ket[::2].imag == 0)
+    assert np.all(ket[1::2].real == 0)
+    assert ket[0].real == pytest.approx(0.09986509684306913, abs=1e-13)
+
+
+@pytest.mark.parametrize("alpha, offset", [
+    (0, 400), (1e200, 0), (1e-161, 100),
+])
+def test_coherent_unrepresentable_tail(alpha, offset):
+    ket = qutip.coherent(4, alpha, offset=offset, method="analytic")
+    np.testing.assert_array_equal(ket.full(), 0)
+
+
 def test_CoherentState():
     N = 10
     alpha = 0.5
