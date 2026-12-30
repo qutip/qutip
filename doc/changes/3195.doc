@@ -1,0 +1,1 @@
+Add a section to the parallel guide about lambda coefficients failing with the ``parallel`` map, and how to get around it.
