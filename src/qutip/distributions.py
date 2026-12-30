@@ -252,10 +252,22 @@ def _quadrature_functions(x, N, theta):
         psi_fock_multiple_position_complex(N - 1, x.astype(complex))
 
 
+def _quadrature_cutoffs(state):
+    dims = state.dims[0]
+    # Excitation-restricted states may list two cutoffs but store fewer
+    # amplitudes. Only use both cutoffs for a full two-mode space.
+    if (len(dims) == 2
+            and (state.isket or (state.isoper and state._dims.issquare))
+            and state.shape[0] == dims[0] * dims[1]):
+        return dims
+    # Preserve the original square reshape for other representations.
+    return dims[0], dims[0]
+
+
 class TwoModeQuadratureCorrelation(Distribution):
     """A class for representing the probability distribution for
     quadrature measurement outcomes given a two-mode wavefunction
-    or density matrix.
+    or density matrix. The two modes may have different Fock cutoffs.
 
     Parameters
     ----------
@@ -316,10 +328,10 @@ class TwoModeQuadratureCorrelation(Distribution):
 
         """
 
-        N = psi.dims[0][0]
-        a1 = _quadrature_functions(self.xvecs[0], N, self.theta1)
-        a2 = _quadrature_functions(self.xvecs[1], N, self.theta2)
-        self.data = abs(a2.T @ psi.full().reshape(N, N).T @ a1) ** 2
+        N1, N2 = _quadrature_cutoffs(psi)
+        a1 = _quadrature_functions(self.xvecs[0], N1, self.theta1)
+        a2 = _quadrature_functions(self.xvecs[1], N2, self.theta2)
+        self.data = abs(a2.T @ psi.full().reshape(N1, N2).T @ a1) ** 2
 
     def update_rho(self, rho: Qobj):
         """Calculates the probability distribution for quadrature measurement
@@ -332,12 +344,12 @@ class TwoModeQuadratureCorrelation(Distribution):
 
         """
 
-        N = rho.dims[0][0]
-        a1 = _quadrature_functions(self.xvecs[0], N, self.theta1)
-        a2 = _quadrature_functions(self.xvecs[1], N, self.theta2)
+        N1, N2 = _quadrature_cutoffs(rho)
+        a1 = _quadrature_functions(self.xvecs[0], N1, self.theta1)
+        a2 = _quadrature_functions(self.xvecs[1], N2, self.theta2)
         # rho[(n1, n2), (p1, p2)] contracted with a1[n1] a1*[p1] a2[n2] a2*[p2]
         self.data = np.einsum(
-            "abcd,aj,cj,bi,di->ij", rho.full().reshape(N, N, N, N),
+            "abcd,aj,cj,bi,di->ij", rho.full().reshape(N1, N2, N1, N2),
             a1, a1.conj(), a2, a2.conj(), optimize=True
         )
 

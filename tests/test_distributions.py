@@ -212,10 +212,41 @@ def test_two_mode_quadrature_correlation_update(two_mode_wavefunction):
     assert np.isclose(integral, 1.0, atol=1e-2)
 
 
-def test_two_mode_quadrature_correlation_matches_direct():
-    N, theta1, theta2 = 3, 0.3, -0.7
-    rho = rand_dm([N, N], seed=3)
-    corr = TwoModeQuadratureCorrelation(rho, theta1, theta2, steps=21)
+def test_two_mode_quadrature_correlation_restricted_vacuum():
+    from qutip import enr_fock
+
+    state = enr_fock([1, 3], excitations=0, state=[0, 0])
+    actual = TwoModeQuadratureCorrelation(state, steps=11)
+    expected = TwoModeQuadratureCorrelation(basis(1), steps=11)
+    np.testing.assert_allclose(actual.data, expected.data, atol=1e-12)
+
+
+def test_two_mode_quadrature_correlation_mismatched_spaces():
+    state = rand_dm([2, 3], seed=3)
+    state.dims = [[2, 3], [3, 2]]
+    with pytest.raises(ValueError):
+        TwoModeQuadratureCorrelation(state, steps=11)
+
+
+@pytest.mark.parametrize("dims", [[1], [2, 1, 2], [2, 2, 1]])
+def test_two_mode_quadrature_correlation_singleton_dims(dims):
+    corr = TwoModeQuadratureCorrelation(basis(dims), steps=11)
+    x1, x2 = np.meshgrid(*corr.xvecs)
+    expected = np.exp(-x1**2 - x2**2) / np.pi
+    np.testing.assert_allclose(corr.data, expected, atol=1e-12)
+
+
+@pytest.mark.parametrize("dims", [[3, 3], [2, 3], [3, 2]])
+@pytest.mark.parametrize("ket", [True, False])
+def test_two_mode_quadrature_correlation_matches_direct(dims, ket):
+    N1, N2 = dims
+    theta1, theta2 = 0.3, -0.7
+    if ket:
+        state = (basis(dims, [0, N2 - 1]) + 1j * basis(dims, [1, 0])).unit()
+    else:
+        state = rand_dm(dims, seed=3)
+    corr = TwoModeQuadratureCorrelation(state, theta1, theta2, steps=21)
+    rho = (state.proj() if ket else state).full()
     X1, X2 = np.meshgrid(*corr.xvecs)
 
     def a(n, x, theta):
@@ -223,10 +254,10 @@ def test_two_mode_quadrature_correlation_matches_direct():
                 / np.sqrt(np.sqrt(np.pi) * 2 ** n * factorial(n)))
 
     expected = sum(
-        rho.full()[n1 * N + n2, p1 * N + p2]
+        rho[n1 * N2 + n2, p1 * N2 + p2]
         * a(n1, X1, theta1) * a(p1, X1, theta1).conj()
         * a(n2, X2, theta2) * a(p2, X2, theta2).conj()
-        for n1 in range(N) for n2 in range(N)
-        for p1 in range(N) for p2 in range(N)
+        for n1 in range(N1) for n2 in range(N2)
+        for p1 in range(N1) for p2 in range(N2)
     )
     np.testing.assert_allclose(corr.data, expected, atol=1e-12)
