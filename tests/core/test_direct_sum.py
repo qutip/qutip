@@ -308,11 +308,19 @@ def test_slicing_matrix():
                  id="wrong_dims1"),
     pytest.param([[sigmax(), basis(2, 0).dag()], [sigmax(), sigmax()]],
                  id="wrong_dims2"),
-    pytest.param([[sigmax(), basis(2, 0)], [3]], id="not_square"),
+    pytest.param([[sigmax(), basis(2, 0)], [3]], id="ragged_rows"),
 ])
 def test_direct_sum_validation(arguments):
     with pytest.raises(ValueError):
         direct_sum(arguments)
+
+
+def test_direct_sum_ragged_rows_error_message():
+    with pytest.raises(
+        ValueError,
+        match="rows of equal length",
+    ):
+        direct_sum([[sigmax(), sigmax()], [sigmax()]])
 
 
 @pytest.mark.parametrize("arguments", [
