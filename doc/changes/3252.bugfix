@@ -1,0 +1,1 @@
+Clarify `direct_sum` docstring and ragged-input `ValueError` message to reflect that rectangular 2D block matrices are supported.
