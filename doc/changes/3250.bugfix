@@ -1,0 +1,1 @@
+Fix misleading `direct_sum` error for ragged 2D input.
