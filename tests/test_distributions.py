@@ -158,6 +158,45 @@ def test_harmonic_oscillator_high_excited_state():
     assert np.all(np.isfinite(wavefunc.data))
 
 
+@pytest.mark.parametrize("n, x, expected", [
+    (750, 38.5, 0.36707187144452167),  # subnormal ground state
+    (801, 39.0, 0.18459377851348404),  # ground state rounds to zero
+    (1500, 50.0, -0.08418853722530552),
+    (5000, 100.0, 0.21204580331143086),
+])
+def test_high_fock_wavefunction_near_turning_point(n, x, expected):
+    # Evaluated with 80 decimal digits using mpmath.hermite(n, x) times
+    # exp(-x**2 / 2) / sqrt(sqrt(pi) * 2**n * n!).
+    state = basis(n + 1, n)
+    wave = HarmonicOscillatorWaveFunction(state, extent=[-x, x], steps=2)
+    np.testing.assert_allclose(
+        wave.data, [(-1)**n * expected, expected], rtol=1e-11, atol=0
+    )
+
+
+def test_high_fock_probability():
+    state = basis(802, 801)
+    prob = HarmonicOscillatorProbabilityFunction(
+        state, extent=[-39, 39], steps=2
+    )
+    np.testing.assert_allclose(prob.data, 0.18459377851348404**2, rtol=1e-11)
+
+
+def test_fock_rows_mixed_positions():
+    from qutip._distributions import psi_fock_multiple_position_complex
+
+    positions = np.array([1 + 1j, -39, 0, 40, 1e250], dtype=complex)
+    rows = psi_fock_multiple_position_complex(100, positions)
+    np.testing.assert_allclose(rows[0, 0], np.pi**-0.25 * np.exp(-1j))
+    np.testing.assert_allclose(rows[0, 2], np.pi**-0.25)
+    # A recoverable tail while the ground state is zero (mpmath, 80 dps).
+    np.testing.assert_allclose(rows[100, 1], 1.0884861679816088e-236,
+                               rtol=1e-12, atol=0)
+    np.testing.assert_allclose(rows[41, 3], 2.635097687147879e-301,
+                               rtol=1e-12, atol=0)
+    np.testing.assert_array_equal(rows[:, 4], 0)
+
+
 # Tests for normalization of wavefunctions.
 
 def test_harmonic_oscillator_wavefunction_normalization(harmonic_oscillator_ground_state):
