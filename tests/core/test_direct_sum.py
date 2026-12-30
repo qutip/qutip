@@ -132,6 +132,11 @@ def test_linear(arguments, result_type, result_dims, dtype):
                      "super",
                      Dimensions([([[2], [2]], [1]), ([[2], [2]], [1])]),
                      id="mixed_super"),
+        pytest.param([[sigmax(), sigmay(), sigmax()],
+                      [sigmay(), sigmax(), sigmay()]],
+                     "oper",
+                     Dimensions([([2], [2]), ([2], [2], [2])]),
+                     id="rectangular_operators"),
         pytest.param([[direct_sum([basis(2, 0), basis(3, 0)]),
                        direct_sum([basis(2, 1), basis(3, 1)])]],
                      "oper",
@@ -308,11 +313,16 @@ def test_slicing_matrix():
                  id="wrong_dims1"),
     pytest.param([[sigmax(), basis(2, 0).dag()], [sigmax(), sigmax()]],
                  id="wrong_dims2"),
-    pytest.param([[sigmax(), basis(2, 0)], [3]], id="not_square"),
+    pytest.param([[sigmax(), basis(2, 0)], [3]], id="ragged"),
 ])
 def test_direct_sum_validation(arguments):
     with pytest.raises(ValueError):
         direct_sum(arguments)
+
+
+def test_direct_sum_ragged_error_message():
+    with pytest.raises(ValueError, match="rows of equal length"):
+        direct_sum([[sigmax(), basis(2, 0)], [3]])
 
 
 @pytest.mark.parametrize("arguments", [

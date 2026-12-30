@@ -119,7 +119,7 @@ def direct_sum(qobjs, dtype=None):
     The matrix representing the returned direct sum is a block matrix, where
     the matrices of the components are all concatenated.
 
-    This function accepts either a 1D list of components or a 2D square matrix
+    This function accepts either a 1D list of components or a 2D matrix
     (list of lists) of components. A 1D list is interpreted as a column or row
     block vector, depending on the element types:
 
@@ -134,17 +134,18 @@ def direct_sum(qobjs, dtype=None):
 
     Python numbers are always accepted as scalars.
 
-    A 2D square matrix may contain any types of Qobj, but the horizontal and
-    vertical dimensions must match in each block row and block column. In a 2D
-    square matrix, entries may be ``None`` to indicate zero blocks. However,
-    each block row and each block column must contain at least one not-``None``
-    entry. For direct sums with all-zero rows or columns, consider using
+    A 2D matrix may contain any types of Qobj and may be rectangular, as long
+    as all rows have the same length and the horizontal and vertical
+    dimensions match in each block row and block column. In a 2D matrix,
+    entries may be ``None`` to indicate zero blocks. However, each block row
+    and each block column must contain at least one not-``None`` entry. For
+    direct sums with all-zero rows or columns, consider using
     :func:`.direct_sum_sparse`.
 
     Parameters
     ----------
     qobjs : list
-        1D list or 2D square matrix of components. The components may be Python
+        1D list or 2D matrix of components. The components may be Python
         numbers, :class:`.Qobj`, or :class:`.QobjEvo`.
     dtype : type or str, optional
         Storage representation for the output ``Qobj``. Any data-layer known
@@ -166,7 +167,9 @@ def direct_sum(qobjs, dtype=None):
     if not linear and len(qobjs[0]) == 0:
         raise ValueError("No Qobjs provided for direct sum.")
     if not linear and not all(len(row) == len(qobjs[0]) for row in qobjs):
-        raise ValueError("Matrix of Qobjs in direct sum must be square.")
+        raise ValueError(
+            "Matrix of Qobjs in direct sum must have rows of equal length."
+        )
 
     if linear and all(_is_like_ket(qobj) for qobj in qobjs):
         num_rows = len(qobjs)
