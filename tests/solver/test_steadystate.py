@@ -387,3 +387,21 @@ def test_np_convergence_prop():
             propagator_max_iter=1, propagator_T=0.1
         )
     assert "Did not converge" in str(err.value)
+
+
+@pytest.mark.parametrize("dtype", ["csr", "dia", "dense"])
+def test_power_eps_is_kept(dtype, monkeypatch):
+    from qutip.core import data as _data
+
+    L = qutip.liouvillian(qutip.sigmaz(), [qutip.destroy(2)]).to(dtype)
+    solve = _data.solve
+    matrices = []
+
+    def spy(A, *args, **kwargs):
+        matrices.append(A.to_array())
+        return solve(A, *args, **kwargs)
+
+    monkeypatch.setattr(_data, "solve", spy)
+    qutip.steadystate(L, method="power", power_eps=1e-15)
+    shift = np.diag(matrices[0] - L.full())
+    np.testing.assert_allclose(shift, 1e-15, rtol=1e-2)

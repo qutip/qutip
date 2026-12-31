@@ -344,7 +344,9 @@ def _steadystate_expm(L, rho=None, propagator_tol=1e-5, propagator_T=10, **kw):
 
 
 def _steadystate_power(A, **kw):
-    A += kw.pop("power_eps", 1e-15)
+    # auto_tidyup would remove the small power_eps shift from sparse data
+    with CoreOptions(auto_tidyup=False):
+        A += kw.pop("power_eps", 1e-15)
     L = A.data
     N = L.shape[1]
     y = _data.Dense([1]*N)
