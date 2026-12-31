@@ -235,7 +235,9 @@ where :math:`\lambda`, :math:`\Gamma` and :math:`\omega_0` are the coupling stre
 (with dimension :math:`(\text{energy})^{3/2}`), the cutoff frequency and the resonance frequency.
 
 Similar to the Drude-Lorentz environment, the correlation function can be approximated by a
-Matsubara expansion.
+Matsubara expansion, which supports both the underdamped (:math:`\omega_0 > \Gamma / 2`)
+and overdamped (:math:`\omega_0 < \Gamma / 2`) regimes (at the critically damped point
+:math:`\omega_0 = \Gamma / 2`, a fitting approach such as ``"cf"`` or ``"ps"`` should be used).
 For small temperatures, the Matsubara expansion converges slowly. It is recommended to instead use a fitting procedure
 for the Matsubara contribution as described in [Lambert19]_.
 

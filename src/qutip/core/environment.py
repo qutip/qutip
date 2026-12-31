@@ -1841,14 +1841,22 @@ class UnderDampedEnvironment(BosonicEnvironment):
                           "fitting the correlation function.")
             Nk = 0
 
-        Om = np.sqrt(self.w0**2 - (self.gamma / 2)**2)
+        if self.w0 == self.gamma / 2:
+            raise ValueError(
+                "The Matsubara expansion is not defined for the critically "
+                "damped case (w0 == gamma / 2) due to a double pole. "
+                "Use fitting approaches such as 'cf' or 'ps' instead."
+            )
+
+        Om = np.sqrt(complex(self.w0**2 - (self.gamma / 2)**2))
         Gamma = self.gamma / 2
 
-        z = np.inf if self.T == 0 else (Om + 1j * Gamma) / (2 * self.T)
+        z1 = np.inf if self.T == 0 else (Om + 1j * Gamma) / (2 * self.T)
+        z2 = np.inf if self.T == 0 else (Om - 1j * Gamma) / (2 * self.T)
         # we set the argument of the hyperbolic tangent to infinity if T=0
         ck_real = ([
-            (self.lam**2 / (4 * Om)) * (1 / np.tanh(z)),
-            (self.lam**2 / (4 * Om)) * (1 / np.tanh(np.conjugate(z))),
+            (self.lam**2 / (4 * Om)) * (1 / np.tanh(z1)),
+            (self.lam**2 / (4 * Om)) * (1 / np.tanh(z2)),
         ])
 
         ck_real.extend([
