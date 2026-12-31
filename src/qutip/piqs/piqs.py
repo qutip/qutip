@@ -81,7 +81,7 @@ def num_dicke_states(N):
 
     Parameters
     ----------
-    N: int
+    N : int
         The number of two-level systems.
 
     Returns
@@ -100,7 +100,7 @@ def num_dicke_ladders(N):
 
     Parameters
     ----------
-    N: int
+    N : int
         The number of two-level systems.
 
     Returns
@@ -121,7 +121,7 @@ def num_tls(nds):
 
     Returns
     -------
-    N: int
+    N : int
         The number of two-level systems.
     """
     if np.sqrt(nds).is_integer():
@@ -335,7 +335,7 @@ class Dicke(object):
 
     Parameters
     ----------
-    N: int
+    N : int
         The number of two-level systems.
 
     hamiltonian : :class:`.Qobj`
@@ -372,7 +372,7 @@ class Dicke(object):
 
     Attributes
     ----------
-    N: int
+    N : int
         The number of two-level systems.
 
     hamiltonian : :class:`.Qobj`
@@ -606,7 +606,7 @@ def energy_degeneracy(N, m):
 
     Parameters
     ----------
-    N: int
+    N : int
         The number of two-level systems.
 
     m: float
@@ -635,7 +635,7 @@ def state_degeneracy(N, j):
 
     Parameters
     ----------
-    N: int
+    N : int
         The number of two-level systems.
 
     j: float
@@ -660,7 +660,7 @@ def m_degeneracy(N, m):
 
     Parameters
     ----------
-    N: int
+    N : int
         The number of two-level systems.
 
     m: float
@@ -741,7 +741,7 @@ def spin_algebra(N, op=None):
 
     Parameters
     ----------
-    N: int
+    N : int
         The number of two-level systems.
 
     Returns
@@ -811,7 +811,7 @@ def _jspin_uncoupled(N, op=None):
 
     Parameters
     ----------
-    N: int
+    N : int
         The number of two-level systems.
 
     op: str
@@ -865,7 +865,7 @@ def jspin(N, op=None, basis="dicke"):
 
     Parameters
     ----------
-    N: int
+    N : int
         Number of two-level systems.
 
     op: str {'x', 'y', 'z', '+', '-'}, optional
@@ -953,7 +953,7 @@ def collapse_uncoupled(
 
     Parameters
     ----------
-    N: int
+    N : int
         The number of two-level systems.
 
     emission: float, default: 0.0
@@ -1036,7 +1036,7 @@ def dicke_basis(N, jmm1):
 
     Parameters
     ----------
-    N: int
+    N : int
         The number of two-level systems.
 
     jmm1: dict
@@ -1075,7 +1075,7 @@ def dicke(N, j, m):
 
     Parameters
     ----------
-    N: int
+    N : int
         The number of two-level systems.
 
     j: float
@@ -1108,7 +1108,7 @@ def _uncoupled_excited(N):
 
     Parameters
     ----------
-    N: int
+    N : int
         The number of two-level systems.
 
     Returns
@@ -1130,7 +1130,7 @@ def _uncoupled_superradiant(N):
 
     Parameters
     ----------
-    N: int
+    N : int
         The number of two-level systems.
 
     Returns
@@ -1153,7 +1153,7 @@ def _uncoupled_ground(N):
 
     Parameters
     ----------
-    N: int
+    N : int
         The number of two-level systems.
 
     Returns
@@ -1175,7 +1175,7 @@ def _uncoupled_ghz(N):
 
     Parameters
     ----------
-    N: int
+    N : int
         The number of two-level systems.
 
     Returns
@@ -1205,7 +1205,7 @@ def _uncoupled_css(N, a, b):
 
     Parameters
     ----------
-    N: int
+    N : int
         The number of two-level systems.
 
     a: complex
@@ -1257,7 +1257,7 @@ def excited(N, basis="dicke"):
 
     Parameters
     ----------
-    N: int
+    N : int
         The number of two-level systems.
 
     basis: str, {"dicke", "uncoupled"}, default: "dicke"
@@ -1286,7 +1286,7 @@ def superradiant(N, basis="dicke"):
 
     Parameters
     ----------
-    N: int
+    N : int
         The number of two-level systems.
 
     basis: str, {"dicke", "uncoupled"}, default: "dicke"
@@ -1330,7 +1330,7 @@ def css(
 
     Parameters
     ----------
-    N: int
+    N : int
         The number of two-level systems.
 
     x, y: float, default: sqrt(1/2)
@@ -1393,7 +1393,7 @@ def ghz(N, basis="dicke"):
 
     Parameters
     ----------
-    N: int
+    N : int
         The number of two-level systems.
 
     basis: str, {"dicke", "uncoupled"}, default: "dicke"
@@ -1425,7 +1425,7 @@ def ground(N, basis="dicke"):
 
     Parameters
     ----------
-    N: int
+    N : int
         The number of two-level systems.
 
     basis: str, {"dicke", "uncoupled"}, default: "dicke"
@@ -1453,7 +1453,7 @@ def identity_uncoupled(N):
 
     Parameters
     ----------
-    N: int
+    N : int
         The number of two-level systems.
 
     Returns
@@ -1557,7 +1557,7 @@ class Pim(object):
 
     Parameters
     ----------
-    N: int
+    N : int
         The number of two-level systems.
 
     emission: float
@@ -1586,7 +1586,7 @@ class Pim(object):
 
     Attributes
     ----------
-    N: int
+    N : int
         The number of two-level systems.
 
     emission: float
