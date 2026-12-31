@@ -222,6 +222,52 @@ class Test_isdiag:
                 assert not _data.isdiag(data)
 
 
+@pytest.mark.parametrize("datatype", [_data.Dense, _data.CSR, _data.Dia])
+@pytest.mark.parametrize("value", [
+    pytest.param(complex(np.nan, 0), id="real-nan"),
+    pytest.param(complex(0, np.nan), id="imag-nan"),
+    pytest.param(complex(np.nan, np.nan), id="complex-nan"),
+    pytest.param(complex(np.inf, 0), id="positive-infinity"),
+    pytest.param(complex(-np.inf, 0), id="negative-infinity"),
+])
+def test_iszero_nonfinite(datatype, value):
+    matrix = np.array([[value]], dtype=np.complex128)
+    if datatype is _data.CSR:
+        data = datatype(
+            (np.array([value]), np.array([0]), np.array([0, 1])),
+            shape=(1, 1), tidyup=False,
+        )
+    elif datatype is _data.Dia:
+        data = datatype((matrix, np.array([0])), shape=(1, 1), tidyup=False)
+    else:
+        data = datatype(matrix)
+    assert not _data.iszero(data)
+
+
+@pytest.mark.parametrize("datatype", [_data.Dense, _data.CSR, _data.Dia])
+def test_iszero_finite_tolerance(datatype):
+    tol = 1e-8
+    # |value| == tol is exactly at the tolerance boundary; because the
+    # comparison is inclusive (<=), it counts as zero.  |value| > tol does not.
+    for value, expected in [(0, True), (tol, True), (2 * tol, False)]:
+        matrix = np.array([[value]], dtype=np.complex128)
+        if datatype is _data.CSR and value != 0:
+            data = datatype(
+                (np.array([value]), np.array([0]), np.array([0, 1])),
+                shape=(1, 1), tidyup=False,
+            )
+        elif datatype is _data.CSR:
+            data = datatype(
+                (np.array([], dtype=complex), np.array([], dtype=int),
+                 np.array([0, 0])), shape=(1, 1), tidyup=False,
+            )
+        elif datatype is _data.Dia:
+            data = datatype((matrix, np.array([0])), shape=(1, 1), tidyup=False)
+        else:
+            data = datatype(matrix)
+        assert _data.iszero(data, tol=tol) is expected
+
+
 class TestIsEqual:
     @pytest.fixture(autouse=True)
     def _set_random_generator(self, random_generator):

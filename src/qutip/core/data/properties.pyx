@@ -312,7 +312,7 @@ cpdef bint iszero_dia(Dia matrix, double tol=-1) except -1 nogil:
         start = max(0, matrix.offsets[diag])
         end = min(matrix.shape[1], matrix.shape[0] + matrix.offsets[diag])
         for col in range(start, end):
-            if _abssq(matrix.data[diag * matrix.shape[1] + col]) > tolsq:
+            if not _abssq(matrix.data[diag * matrix.shape[1] + col]) <= tolsq:
                 return False
     return True
 
@@ -324,7 +324,7 @@ cpdef bint iszero_csr(CSR matrix, double tol=-1) except -1 nogil:
             tol = settings.core["atol"]
     tolsq = tol*tol
     for ptr in range(csr.nnz(matrix)):
-        if _abssq(matrix.data[ptr]) > tolsq:
+        if not _abssq(matrix.data[ptr]) <= tolsq:
             return False
     return True
 
@@ -336,7 +336,7 @@ cpdef bint iszero_dense(Dense matrix, double tol=-1) except -1 nogil:
             tol = settings.core["atol"]
     tolsq = tol*tol
     for ptr in range(matrix.shape[0]*matrix.shape[1]):
-        if _abssq(matrix.data[ptr]) > tolsq:
+        if not _abssq(matrix.data[ptr]) <= tolsq:
             return False
     return True
 
