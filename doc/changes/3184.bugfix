@@ -1,0 +1,1 @@
+Fixed `piqs.superradiant(..., basis="uncoupled")` to return the symmetric Dicke state instead of an arbitrary `jz` eigenvector.
