@@ -1,0 +1,1 @@
+Fix `tensor_contract` returning a wrong result when contracting neighbouring indices with the larger index first.

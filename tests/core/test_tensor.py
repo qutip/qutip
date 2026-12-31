@@ -25,6 +25,30 @@ def test_tensor_contract_ident():
     assert_equal(correct_dims, tensor_contract(sqobj, (1, 4), (7, 10)).dims)
 
 
+@pytest.mark.parametrize(["pair", "subscripts", "dims"], [
+    pytest.param((1, 2), "abbc", [[2, 3], [3, 4]], id="neighbours"),
+    pytest.param((0, 2), "abac", [[2, 3], [2, 4]], id="separated"),
+    pytest.param((1, 3), "abcb", [[2, 3], [4, 3]], id="last axis"),
+])
+def test_tensor_contract_index_order(pair, subscripts, dims):
+    # The order of the two indices in a pair must not matter, see #3258.
+    data = np.arange(np.prod(dims[0]) * np.prod(dims[1]))
+    qobj = Qobj(data.reshape(np.prod(dims[0]), np.prod(dims[1])), dims=dims)
+    expected = np.einsum(subscripts, data.reshape(dims[0] + dims[1]))
+
+    for ordered_pair in [pair, pair[::-1]]:
+        contracted = tensor_contract(qobj, ordered_pair)
+        assert contracted.dims == [[expected.shape[0]], [expected.shape[1]]]
+        np.testing.assert_array_equal(contracted.full(), expected)
+
+
+def test_tensor_contract_reversed_neighbours_is_matmul():
+    # With equal dimensions the wrong axis was summed without any error.
+    left = Qobj([[1, 2], [3, 4]])
+    right = Qobj([[5, 6], [7, 8]])
+    assert tensor_contract(tensor(left, right), (2, 1)) == left @ right
+
+
 def case_tensor_contract_other(left, right, pairs,
                                expected_dims, expected_data):
     dat = np.arange(np.prod(left) * np.prod(right))
