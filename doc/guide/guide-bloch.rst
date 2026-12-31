@@ -109,6 +109,9 @@ a similar method works for adding vectors:
     b.add_vectors(vec)
     b.render()
 
+To draw all three vectors in red, use ``b.add_vectors(vec, colors=(1, 0, 0))``.
+To give each vector its own color, use ``b.add_vectors(vec, colors=['r', 'g', 'b'])``.
+
 You can also add lines and arcs:
 
 .. plot::

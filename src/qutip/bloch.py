@@ -458,8 +458,8 @@ class Bloch:
             Array with vectors of unit length or smaller.
 
         colors : str or array_like
-            Optional array with colors for the vectors.
-            The colors can be a string or a RGB or RGBA tuple.
+            A single color for all vectors, or one color per vector.
+            Each color can be a string or an RGB or RGBA tuple.
 
         alpha : float, default=1.
             Transparency value for the vectors. Values between 0 and 1.
@@ -487,6 +487,14 @@ class Bloch:
 
             if colors.ndim == 0:
                 colors = np.repeat(colors, vectors.shape[0])
+            elif (
+                colors.ndim == 1 and colors.size in (3, 4)
+                and (np.issubdtype(colors.dtype, np.floating)
+                     or np.issubdtype(colors.dtype, np.integer))
+            ):
+                colors = np.repeat(
+                    colors[np.newaxis], vectors.shape[0], axis=0
+                )
 
             if (
                 colors.shape[0] != vectors.shape[0]
