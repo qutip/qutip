@@ -1,0 +1,1 @@
+`tensor_swap` keeps sparse operators sparse: CSR input gives CSR output and only the stored elements are moved, instead of building a dense array. Added `data.permute.tensor`, which reorders the tensor axes of a matrix, also between its rows and columns.
