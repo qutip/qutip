@@ -90,6 +90,7 @@ def test_tensor_contract_other():
     pytest.param([(2, 3)], 'abccde->abde', id="neighbours"),
     pytest.param([(1, 4)], 'abcdbe->acde', id="separated"),
     pytest.param([(1, 4), (2, 3)], 'abccbd->ad', id="two pairs"),
+    pytest.param([(2, 5), (3, 1)], 'abcbdc->ad', id="pair order"),
 ])
 def test_tensor_contract_index_order(pairs, subscripts):
     """The order of the two indices in a pair does not change the result."""
