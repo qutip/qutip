@@ -1,0 +1,1 @@
+Fix `SumSpace` checks and row-index lookup in `test_sparse` so all blocks in `direct_sum_sparse` tests are verified.
