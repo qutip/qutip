@@ -237,8 +237,14 @@ def test_sparse(qobj_dict, result_dims, result_type, dtype):
     result = direct_sum_sparse(qobj_dict, result_dims, dtype=dtype)
     _check_meta(result, result_type, result_dims, dtype)
 
-    height = len(result_dims[0].spaces) if result_dims[1] is SumSpace else 1
-    width = len(result_dims[1].spaces) if result_dims[1] is SumSpace else 1
+    height = (
+        len(result_dims[0].spaces) if isinstance(result_dims[0], SumSpace)
+        else 1
+    )
+    width = (
+        len(result_dims[1].spaces) if isinstance(result_dims[1], SumSpace)
+        else 1
+    )
     for row in range(height):
         for col in range(width):
             cmp = direct_component(result, row, col)
