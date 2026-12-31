@@ -1,0 +1,47 @@
+# TEMPORARY verification workflow.
+# Builds the exact modified QuTiP source on a hosted Ubuntu runner and runs
+# tests/core/data/test_properties.py to verify the NaN iszero regression tests.
+# This file is intended to be removed after verification is complete.
+name: Verify NaN iszero fix (temporary)
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [verify-nan-iszero-fix]
+  workflow_dispatch:
+
+jobs:
+  verify:
+    name: Verify modified QuTiP source on Ubuntu
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install meson-python meson ninja cython numpy scipy
+
+      - name: Build QuTiP from source
+        run: |
+          python -m pip wheel . --no-build-isolation --no-deps -v
+
+      - name: Install QuTiP and test dependencies
+        run: |
+          WHEEL=$(echo qutip*.whl)
+          echo "Installing wheel: $WHEEL"
+          python -m pip install "$WHEEL" pytest pytest-rerunfailures -v
+
+      - name: Show built QuTiP info
+        run: |
+          python -c "import qutip; print(qutip.__file__); qutip.about()"
+
+      - name: Run properties tests
+        run: |
+          python -m pytest tests/core/data/test_properties.py -v
