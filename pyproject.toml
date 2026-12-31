@@ -14,6 +14,7 @@ description = "QuTiP: The Quantum Toolbox in Python"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "BSD-3-Clause"
+license-files = ["LICENSE.txt"]
 keywords = ["quantum", "physics", "dynamics"]
 authors = [
   {name = "Alexander Pitchford"},
