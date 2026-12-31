@@ -1,0 +1,1 @@
+Include ``LICENSE.txt`` in built wheels by declaring ``license-files`` in ``pyproject.toml`` (PEP 639), restoring the licence text that was present in setuptools-built wheels.
