@@ -512,6 +512,9 @@ class TestBloch:
         pytest.param(
             dict(vectors=[(0, 0, 1), (0, 1, 0)], colors=['y', 'y']),
             id="color-two-y"),
+        pytest.param(
+            dict(vectors=np.eye(3), colors=['r', 'g', 'b']),
+            id="color-three-names"),
         pytest.param([
             dict(vectors=[(0, 0, 1)], colors=['y']),
             dict(vectors=[(1, 0, 1)], colors=['g']),
@@ -529,6 +532,21 @@ class TestBloch:
             vector_kws = [vector_kws]
         self.plot_vector_test(fig_test, copy.deepcopy(vector_kws))
         self.plot_vector_ref(fig_ref, copy.deepcopy(vector_kws))
+
+    @pytest.mark.parametrize("n_vectors, color", [
+        (1, (1, 0, 0)),
+        (2, (0.4, 0.7, 0.5, 1.0)),
+        (3, (0.4, 0.7, 0.5)),
+        (4, (0, 1, 0, 1)),
+    ])
+    @check_pngs_equal
+    def test_vector_single_color_tuple(self, n_vectors, color,
+                                       fig_test, fig_ref):
+        vectors = [(0, 0, 1), (1, 0, 0), (0, 1, 0), (0, 0, -1)][:n_vectors]
+        self.plot_vector_test(fig_test, [dict(vectors=vectors, colors=color)])
+        self.plot_vector_ref(
+            fig_ref, [dict(vectors=vectors, colors=[color] * n_vectors)]
+        )
 
     @pytest.mark.parametrize("vectors",
                              [(0, 1, 0, 1), (0, 1), [0, 1], np.array((0, 1)),

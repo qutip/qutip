@@ -1,0 +1,1 @@
+Allow a single RGB or RGBA tuple to set the color of all vectors passed to ``Bloch.add_vectors``.
