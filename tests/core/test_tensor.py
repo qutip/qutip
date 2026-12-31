@@ -86,6 +86,24 @@ def test_tensor_contract_other():
         np.einsum('abidwxiz', big_dat).reshape((2 * 3 * 3, 3 * 2 * 3)))
 
 
+@pytest.mark.parametrize(["pairs", "subscripts"], [
+    pytest.param([(2, 3)], 'abccde->abde', id="neighbours"),
+    pytest.param([(1, 4)], 'abcdbe->acde', id="separated"),
+    pytest.param([(1, 4), (2, 3)], 'abccbd->ad', id="two pairs"),
+    pytest.param([(2, 5), (3, 1)], 'abcbdc->ad', id="pair order"),
+])
+def test_tensor_contract_index_order(pairs, subscripts):
+    """The order of the two indices in a pair does not change the result."""
+    data = np.arange(2**6).reshape((2,) * 6)
+    qobj = Qobj(data.reshape((8, 8)), dims=[[2] * 3, [2] * 3])
+    expected = np.einsum(subscripts, data)
+
+    for flips in itertools.product([1, -1], repeat=len(pairs)):
+        ordered = [pair[::flip] for pair, flip in zip(pairs, flips)]
+        result = tensor_contract(qobj, *ordered)
+        assert_equal(result.full(), expected.reshape(result.shape))
+
+
 def case_tensor_swap(qobj, pairs, expected_dims, expected_data=None):
     sqobj = tensor_swap(qobj, *pairs)
 

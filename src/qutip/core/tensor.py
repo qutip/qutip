@@ -254,11 +254,7 @@ def _tensor_contract_single(arr, i, j):
     """
     if arr.shape[i] != arr.shape[j]:
         raise ValueError("Cannot contract over indices of different length.")
-    idxs = np.arange(arr.shape[i])
-    sl = tuple(slice(None, None, None) if idx not in (i, j) else idxs
-               for idx in range(arr.ndim))
-    contract_at = i if j == i + 1 else 0
-    return np.sum(arr[sl], axis=contract_at)
+    return np.trace(arr, axis1=i, axis2=j)
 
 
 def _tensor_contract_dense(arr, *pairs):
