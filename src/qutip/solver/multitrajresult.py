@@ -1162,7 +1162,7 @@ class _TrajectorySum:
         """
         for i, expect_traj in enumerate(trajectory.expect):
             self.sum_expect[i] += weight * expect_traj
-            self.sum2_expect[i] += weight * expect_traj**2
+            self.sum2_expect[i] += weight * np.abs(expect_traj)**2
 
     @staticmethod
     def merge(sum1, weight1, sum2, weight2):
