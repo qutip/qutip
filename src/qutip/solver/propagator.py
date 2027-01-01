@@ -327,7 +327,10 @@ class Propagator:
         self.solver.start(self.props[0], self.times[0])
         self.cte = self.solver.rhs.isconstant
         H_0 = self.solver.rhs(0)
-        self.unitary = not H_0.issuper and H_0.isherm
+        # For Schrodinger evolution, ``rhs`` is ``-1j * H``.
+        self.unitary = (
+            self.cte and not H_0.issuper and (1j * H_0).isherm
+        )
         self.args = args
         self.memoize = max(3, int(memoize))
         self.tol = tol
