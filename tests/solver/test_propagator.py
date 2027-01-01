@@ -168,6 +168,24 @@ def testPropSolver(solver):
     assert (U(1.5, 0.5) - propagator(H, 1, c_ops)).norm('max') < 1e-4
 
 
+@pytest.mark.parametrize("H", [
+    pytest.param(destroy(3) + destroy(3).dag(), id="hermitian"),
+    pytest.param(-0.5j * qutip.num(3), id="decay"),
+    pytest.param(qutip.num(3) - 0.5j * qutip.num(3), id="non-hermitian"),
+    pytest.param(
+        [-0.5j * qutip.num(3), [destroy(3) + destroy(3).dag(), lambda t: t]],
+        id="decay with drive"
+    ),
+    pytest.param(
+        [[qutip.num(3), lambda t: -1j * t]], id="zero at t=0"
+    ),
+])
+def testPropInverse(H):
+    U = Propagator(H)
+    assert (U(1.) @ U.inv(1.) - qeye(3)).norm('max') < 1e-4
+    assert (U(2., 1.) @ U(1.) - U(2.)).norm('max') < 1e-4
+
+
 def testPropMCSolver():
     a = destroy(5)
     H = a.dag()*a

@@ -1,0 +1,1 @@
+Fix ``Propagator.inv`` using the adjoint shortcut for non-unitary evolution, which returned a wrong inverse for dissipative systems.
