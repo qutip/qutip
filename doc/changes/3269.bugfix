@@ -1,0 +1,1 @@
+Fix ``mcsolve``/``nm_mcsolve`` ``target_tol`` stopping too early for operators with complex expectation values, by using ``|expect|**2`` in the variance.
