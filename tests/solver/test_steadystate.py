@@ -387,3 +387,12 @@ def test_np_convergence_prop():
             propagator_max_iter=1, propagator_T=0.1
         )
     assert "Did not converge" in str(err.value)
+
+
+@pytest.mark.parametrize("dtype", ["CSR", "Dia", "Dense"])
+def test_steadystate_power_sparse_eps_not_tidied(dtype):
+    H = qutip.sigmaz().to(dtype)
+    c_ops = [qutip.destroy(2).to(dtype)]
+    with qutip.CoreOptions(auto_tidyup=True, auto_tidyup_atol=1e-14):
+        rho = qutip.steadystate(H, c_ops, method="power")
+    assert (rho - qutip.fock_dm(2, 0)).norm() < 1e-10

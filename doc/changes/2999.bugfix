@@ -1,0 +1,1 @@
+Fix ``steadystate`` with ``method='power'`` failing for sparse data because auto tidy-up removed ``power_eps``.
