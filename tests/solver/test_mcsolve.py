@@ -493,6 +493,39 @@ def test_target_tol_sign(random_generator):
     assert res.num_trajectories == flipped.num_trajectories
 
 
+def test_target_tol_complex(random_generator):
+    # Multiplying an observable by a phase makes its expectation value complex
+    # but leaves the spread between trajectories unchanged, so the same number
+    # of trajectories is needed.
+    times = np.linspace(0, 4, 40)
+    H = qutip.sigmax()
+    c_ops = [qutip.sigmam()]
+    state = qutip.basis(2, 0)
+    options = {'map': 'serial'}
+    seed = random_generator.bit_generator.seed_seq
+
+    res = mcsolve(H, state, times, c_ops, e_ops=[qutip.sigmaz()], ntraj=2000,
+                  options=options, target_tol=0.1, seeds=copy(seed))
+    rotated = mcsolve(H, state, times, c_ops, e_ops=[1j * qutip.sigmaz()],
+                      ntraj=2000, options=options, target_tol=0.1,
+                      seeds=copy(seed))
+
+    assert res.stats['end_condition'] == 'target tolerance reached'
+    assert rotated.stats['end_condition'] == 'target tolerance reached'
+    assert res.num_trajectories == rotated.num_trajectories
+
+
+def test_std_expect_complex():
+    # sigmam is not Hermitian, so its expectation values are complex.
+    times = np.linspace(0, 4, 40)
+    options = {'map': 'serial', 'keep_runs_results': True}
+    res = mcsolve(qutip.sigmax(), qutip.basis(2, 0), times, [qutip.sigmam()],
+                  e_ops=[qutip.sigmam()], ntraj=20, options=options)
+
+    np.testing.assert_allclose(res.std_expect[0],
+                               np.std(res.runs_expect[0], axis=0), atol=1e-7)
+
+
 @pytest.mark.parametrize("improved_sampling", [True, False])
 @pytest.mark.parametrize("mixed_initial_state", [True, False])
 def test_super_H(improved_sampling, mixed_initial_state):
