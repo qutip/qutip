@@ -244,6 +244,10 @@ def test_expm_csr_stored_small_off_diagonal(off_diagonal):
     np.testing.assert_allclose(result, expected, atol=1e-12)
 
 
+# NumPy 2 deprecated numpy.isfortran, which scipy.linalg.logm still calls
+# internally (via its LAPACK wrappers).  Under pytest -Werror this would be
+# raised as an error, so ignore it for the reference computation.
+@pytest.mark.filterwarnings("ignore:numpy.isfortran is deprecated")
 class TestLogm(mixin.TestLogm):
     specialisations = [
         pytest.param(data.logm_dense, Dense, Dense),

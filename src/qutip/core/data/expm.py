@@ -1,3 +1,5 @@
+import warnings
+
 import numpy as np
 import scipy.sparse.linalg
 import scipy.linalg
@@ -122,7 +124,12 @@ expm.add_specialisations([
 def logm_dense(matrix: Dense) -> Dense:
     if matrix.shape[0] != matrix.shape[1]:
         raise ValueError("can only compute logarithm square matrix")
-    return Dense(scipy.linalg.logm(matrix.as_ndarray()), copy=False)
+    # SciPy's logm internally calls numpy.isfortran (via its LAPACK wrappers),
+    # which NumPy 2 deprecated.  Under pytest -Werror this DeprecationWarning
+    # is turned into an error, so suppress it here.
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)
+        return Dense(scipy.linalg.logm(matrix.as_ndarray()), copy=False)
 
 
 logm = _Dispatcher(
