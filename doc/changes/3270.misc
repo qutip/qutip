@@ -1,0 +1,1 @@
+Add unit tests for ``qutip.continuous_variables`` and fix ``correlation_matrix`` and ``covariance_matrix`` docstrings.
