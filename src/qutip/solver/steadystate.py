@@ -110,8 +110,11 @@ def steadystate(A, c_ops=[], *, method='direct', solver=None, **kwargs):
         Maximum number of iteration to use when looking for a solution when
         using the 'power' method.
 
-    power_eps: double, default: 1e-15
-        Small weight used in the "power" method.
+    power_eps: double, default: 1e-12
+        Small weight used in the "power" method to make the Liouvillian
+        non-singular.  A value around 1e-12 keeps the system well conditioned
+        enough for iterative solvers (e.g. gmres) while introducing a
+        negligible error in the steady state.
 
     sparse: bool or None, default: None
         With the "eigen" method, "True" forces the sparse eigensolver, "False" forces
@@ -344,7 +347,7 @@ def _steadystate_expm(L, rho=None, propagator_tol=1e-5, propagator_T=10, **kw):
 
 
 def _steadystate_power(A, **kw):
-    A += kw.pop("power_eps", 1e-15)
+    A += kw.pop("power_eps", 1e-12)
     L = A.data
     N = L.shape[1]
     y = _data.Dense([1]*N)
