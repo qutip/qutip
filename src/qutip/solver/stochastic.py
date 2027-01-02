@@ -535,6 +535,8 @@ def smesolve(
     """
     Solve stochastic master equation.
 
+    See: :ref:`stochastic`.
+
     Parameters
     ----------
     H : :obj:`.Qobj`, :obj:`.QobjEvo`, :obj:`.QobjEvo` compatible format.
@@ -679,6 +681,8 @@ def ssesolve(
 ) -> StochasticResult:
     """
     Solve stochastic Schrodinger equation.
+
+    See: :ref:`stochastic`.
 
     Parameters
     ----------
