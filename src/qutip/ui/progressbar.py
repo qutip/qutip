@@ -90,6 +90,13 @@ class EnhancedTextProgressBar(BaseProgressBar):
         super()._start(iterations, chunk_size)
         self.fill_char = '*'
         self.width = 25
+        self._last_width = 0
+
+    def _write_line(self, text, end=""):
+        # Keep the carriage return and text together for buffered streams.
+        sys.stdout.write(f"\r {text.ljust(self._last_width)}{end}")
+        sys.stdout.flush()
+        self._last_width = len(text)
 
     def update(self):
         self.n += 1
@@ -103,13 +110,14 @@ class EnhancedTextProgressBar(BaseProgressBar):
         pct_string = f"{percent_done}%"
         prog_bar = (prog_bar[0:pct_place] +
                     (pct_string + prog_bar[pct_place + len(pct_string):]))
-        prog_bar += f" Elapsed {self.time_elapsed()} / Remaining {self.time_remaining_est(percent_done)}"
-        print('\r', prog_bar, end='')
-        sys.stdout.flush()
+        self._write_line(
+            f"{prog_bar} Elapsed {self.time_elapsed()} / "
+            f"Remaining {self.time_remaining_est(percent_done)}"
+        )
 
     def finished(self):
         self.t_done = time.time()
-        print("\r", f"Total run time: {self.time_elapsed()}")
+        self._write_line(f"Total run time: {self.time_elapsed()}", end="\n")
 
 
 class TqdmProgressBar(BaseProgressBar):
